@@ -100,6 +100,19 @@ public class TourActivity extends Activity {
         words.setTextColor(ui.muted);
         ui.add(col, words, 12);
         if (!pg[3].isEmpty()) ui.add(col, ui.button(pg[3], v -> act(pg[0])), 22);
+        if ("welcome".equals(pg[0])) {
+            android.widget.EditText name = ui.field("Your name (optional)", false);
+            name.setSingleLine(true);
+            name.setText(Store.prefs(this).getString("userName", ""));
+            name.addTextChangedListener(new android.text.TextWatcher() {
+                @Override public void beforeTextChanged(CharSequence t, int a, int b, int c) {}
+                @Override public void onTextChanged(CharSequence t, int a, int b, int c) {}
+                @Override public void afterTextChanged(android.text.Editable e) {
+                    Store.prefs(TourActivity.this).edit().putString("userName", e.toString().trim()).apply();
+                }
+            });
+            ui.add(col, name, 22);
+        }
         ui.flex(col, 600);
 
         // Dots and the way on.

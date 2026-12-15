@@ -4,6 +4,8 @@
 
     <!-- Only used when you ask the AI something, and only to the provider you chose. -->
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Shows "Wi-Fi" or "Offline" next to the battery on Home. -->
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <!-- Optional: "minutes read / written today". You switch it on in system settings. -->
     <uses-permission android:name="android.permission.PACKAGE_USAGE_STATS"
         tools:ignore="ProtectedPermissions" />

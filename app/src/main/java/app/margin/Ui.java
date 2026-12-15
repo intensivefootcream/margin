@@ -145,6 +145,26 @@ final class Ui {
         return buttonNavigation(c) && !Store.prefs(c).getBoolean("navSide", true);
     }
 
+    /** Android's top bar (time, battery, Wi-Fi) is hidden by default: Home shows them itself. */
+    static boolean hideTopBar(Context c) {
+        return Store.prefs(c).getBoolean("hideTopBar", true);
+    }
+
+    /** "Wi-Fi", "Mobile data", "Ethernet" or "Offline", for the corner of Home. */
+    static String network(Context c) {
+        try {
+            android.net.ConnectivityManager cm = c.getSystemService(android.net.ConnectivityManager.class);
+            android.net.NetworkCapabilities nc = cm == null ? null : cm.getNetworkCapabilities(cm.getActiveNetwork());
+            if (nc == null || !nc.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_INTERNET)) return "Offline";
+            if (nc.hasTransport(android.net.NetworkCapabilities.TRANSPORT_WIFI)) return "Wi-Fi";
+            if (nc.hasTransport(android.net.NetworkCapabilities.TRANSPORT_CELLULAR)) return "Mobile data";
+            if (nc.hasTransport(android.net.NetworkCapabilities.TRANSPORT_ETHERNET)) return "Ethernet";
+            return "Online";
+        } catch (Exception e) {
+            return "";
+        }
+    }
+
     /** True when Android shows Back/Home/Recents buttons (not gesture navigation). */
     static boolean buttonNavigation(Context c) {
         try {
@@ -160,21 +180,24 @@ final class Ui {
      */
     static void tuckNavigation(Activity a) {
         boolean hide = Store.prefs(a).getBoolean("hideNavBar", hideNavDefault(a));
+        boolean top = hideTopBar(a);
         Window w = a.getWindow();
         if (android.os.Build.VERSION.SDK_INT >= 30) {
             WindowInsetsController ic = w.getDecorView() != null ? w.getInsetsController() : null;
             if (ic == null) return;
-            if (hide) {
-                ic.setSystemBarsBehavior(WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
-                ic.hide(android.view.WindowInsets.Type.navigationBars());
-            } else {
-                ic.show(android.view.WindowInsets.Type.navigationBars());
-            }
+            if (hide || top) ic.setSystemBarsBehavior(WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
+            if (hide) ic.hide(android.view.WindowInsets.Type.navigationBars());
+            else ic.show(android.view.WindowInsets.Type.navigationBars());
+            if (top) ic.hide(android.view.WindowInsets.Type.statusBars());
+            else ic.show(android.view.WindowInsets.Type.statusBars());
         } else {
             View d = w.getDecorView();
             int f = d.getSystemUiVisibility();
-            int bits = View.SYSTEM_UI_FLAG_HIDE_NAVIGATION | View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY;
-            d.setSystemUiVisibility(hide ? f | bits : f & ~bits);
+            int nav = View.SYSTEM_UI_FLAG_HIDE_NAVIGATION, full = View.SYSTEM_UI_FLAG_FULLSCREEN;
+            f = hide ? f | nav : f & ~nav;
+            f = top ? f | full : f & ~full;
+            f = hide || top ? f | View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY : f & ~View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY;
+            d.setSystemUiVisibility(f);
         }
     }
 

@@ -79,6 +79,10 @@ sleep 2
 echo "== hide Android's bar =="
 adb shell am start -n app.margin/.MainActivity --es tab home --ez hideNav true
 shot homehidenav 5
+adb shell am start -n app.margin/.MainActivity --es tab home --ez hideTop false
+shot hometopbar 5
+adb shell am start -n app.margin/.MainActivity --es tab home --ez hideTop true
+sleep 2
 adb shell am start -n app.margin/.MainActivity --es tab home --es open settings --es section home
 shot settingshomehide
 adb shell input keyevent KEYCODE_BACK

@@ -26,6 +26,7 @@ final class Demo {
                     .putBoolean("handInput", true)
                     .putBoolean("journalPen", true)
                     .putBoolean("toured", true)
+                    .putString("userName", "Alex")
                     .putString("briefText", "A gentle day ahead: your intention is to write first, and the essay outline is waiting. Lunch with Jonas and a call with the editor fill the afternoon, so the morning is your best stretch for deep work. Three tasks are still open. Try one 50-minute block on the essay before lunch.")
                     .putString("briefDay", Store.dayKey(now))
                     .putLong("briefAt", now)

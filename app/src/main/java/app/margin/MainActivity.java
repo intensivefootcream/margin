@@ -125,6 +125,11 @@ public class MainActivity extends Activity {
             Store.prefs(this).edit().putString("theme", i.getStringExtra("theme")).apply();
             i.removeExtra("theme");
         }
+        if (BuildConfig.DEBUG && i.hasExtra("hideTop")) {
+            Store.prefs(this).edit().putBoolean("hideTopBar", i.getBooleanExtra("hideTop", true)).apply();
+            i.removeExtra("hideTop");
+            Ui.tuckNavigation(this);
+        }
         if (BuildConfig.DEBUG && i.hasExtra("hideNav")) {
             Store.prefs(this).edit().putBoolean("hideNavBar", i.getBooleanExtra("hideNav", false)).apply();
             i.removeExtra("hideNav");
@@ -161,6 +166,7 @@ public class MainActivity extends Activity {
         f.addAction(Intent.ACTION_DATE_CHANGED);
         f.addAction(Intent.ACTION_BATTERY_CHANGED);
         registerReceiver(tick, f);
+        try { getSystemService(android.net.ConnectivityManager.class).registerDefaultNetworkCallback(netWatch); } catch (Exception ignored) {}
         build();
     }
 
@@ -168,6 +174,7 @@ public class MainActivity extends Activity {
     protected void onPause() {
         super.onPause();
         try { unregisterReceiver(tick); } catch (IllegalArgumentException ignored) {}
+        try { getSystemService(android.net.ConnectivityManager.class).unregisterNetworkCallback(netWatch); } catch (Exception ignored) {}
     }
 
     @Override
@@ -432,7 +439,8 @@ public class MainActivity extends Activity {
         int doodle = hour >= 5 && hour < 12 ? R.drawable.ic_sun : hour < 18 && hour >= 12 ? R.drawable.ic_cup : R.drawable.ic_moon;
         String hello = hour < 5 ? "Good night" : hour < 12 ? "Good morning" : hour < 18 ? "Good afternoon" : "Good evening";
         greet.addView(ui.icon(doodle, 18, ui.accent));
-        greet.addView(ui.label("  " + DateFormat.format("EEEE", now) + " · " + hello), Ui.weight(1));
+        String who = Store.prefs(this).getString("userName", "").trim();
+        greet.addView(ui.label("  " + DateFormat.format("EEEE", now) + " · " + hello + (who.isEmpty() ? "" : ", " + who)), Ui.weight(1));
         // Settings: a quiet gear on the greeting line, no frame (a big touch area all the same).
         FrameLayout gear = new FrameLayout(this);
         gear.addView(ui.icon(R.drawable.ic_gear, 20, ui.muted), new FrameLayout.LayoutParams(ui.dp(20), ui.dp(20), Gravity.CENTER));
@@ -999,6 +1007,19 @@ public class MainActivity extends Activity {
         if (clock != null) clock.setText(DateFormat.getTimeFormat(this).format(new Date()));
     }
 
+    private Intent lastBattery;
+
+    /** Wi-Fi comes and goes: redraw the corner of Home when it does. */
+    private final android.net.ConnectivityManager.NetworkCallback netWatch = new android.net.ConnectivityManager.NetworkCallback() {
+        @Override public void onAvailable(android.net.Network n) { main.post(MainActivity.this::netChanged); }
+        @Override public void onLost(android.net.Network n) { main.postDelayed(MainActivity.this::netChanged, 300); }
+        @Override public void onCapabilitiesChanged(android.net.Network n, android.net.NetworkCapabilities c) { main.post(MainActivity.this::netChanged); }
+    };
+
+    private void netChanged() {
+        if (lastBattery != null) showBattery(lastBattery);
+    }
+
     private void showBattery(Intent i) {
         if (battery == null) return;
         int level = i.getIntExtra(BatteryManager.EXTRA_LEVEL, -1);
@@ -1006,7 +1027,9 @@ public class MainActivity extends Activity {
         int status = i.getIntExtra(BatteryManager.EXTRA_STATUS, -1);
         if (level < 0) return;
         boolean charging = status == BatteryManager.BATTERY_STATUS_CHARGING || status == BatteryManager.BATTERY_STATUS_FULL;
-        battery.setText((level * 100 / Math.max(1, scale)) + "%" + (charging ? " · charging" : ""));
+        lastBattery = i;
+        String net = Ui.network(this);
+        battery.setText((net.isEmpty() ? "" : net + " · ") + (level * 100 / Math.max(1, scale)) + "%" + (charging ? " · charging" : ""));
     }
 
     private void updateFocusLeft() {

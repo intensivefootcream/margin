@@ -106,6 +106,9 @@ public class SettingsActivity extends Activity {
         }
         ui.add(col, helpText("Boox may put apps it thinks are unused to sleep, which hides them from other "
                 + "launchers. In the Boox app list, set the apps you use to never freeze."), 8);
+        String who = p.getString("userName", "").trim();
+        ui.add(col, valueRow("Your name", who.isEmpty() ? "Not set" : who, "Home says good morning to you by name.",
+                v -> nameDialog()), 14);
         boolean side = p.getBoolean("navSide", true);
         ui.add(col, valueRow("Page tabs", side ? "Left side" : "Bottom",
                 side ? "A slim bar on the left, so pages keep their full height." : "Along the bottom, like a phone.",
@@ -113,6 +116,9 @@ public class SettingsActivity extends Activity {
         ui.add(col, toggle("Hide Android's bar", "hideNavBar", Ui.hideNavDefault(this),
                 "The taskbar or Back, Home and Recents buttons along the bottom. Hidden: Margin gets the whole screen; "
                 + "swipe up from the bottom edge to show the bar for a moment."), 14);
+        ui.add(col, toggle("Hide Android's top bar", "hideTopBar", true,
+                "Time, battery and Wi-Fi are on Home already, so pages start at the very top. "
+                + "Swipe down from the top edge to see the bar for a moment."), 14);
         ui.add(col, toggle("Day summary", "dayBrief", true,
                 "3–4 sentences under the date, written by your AI from your intention, calendar, tasks and reading. "
                 + (Ai.ready(this) ? "" : "Needs AI to be set up.")), 14);
@@ -350,7 +356,7 @@ public class SettingsActivity extends Activity {
                 + (p.getBoolean("ink", false) ? " · dark" : "");
         Object[] tasksRow = {"tasks", "Tasks", R.drawable.ic_tasks, taskSub()};
         Object[][][] groups = {
-                {{"home", "Home screen", R.drawable.ic_home_cfg, "Page tabs, Android's bar, day summary, handwriting"},
+                {{"home", "Home screen", R.drawable.ic_home_cfg, "Your name, page tabs, Android's bars, day summary"},
                  {"look", "Look", R.drawable.ic_palette, look},
                  {"gestures", "Gestures", R.drawable.ic_gesture, "Double-tap: " + Gestures.label(this, Gestures.action(this, Gestures.TAP2))
                          + " · Pen: " + Gestures.label(this, Gestures.action(this, Gestures.PEN2))},
@@ -723,6 +729,21 @@ public class SettingsActivity extends Activity {
                 .setPositiveButton("Save", (d, w) -> {
                     p.edit().putString("clientId_" + TaskSync.GOOGLE, g.getText().toString().trim())
                             .putString("clientId_" + TaskSync.MICROSOFT, m.getText().toString().trim()).apply();
+                    rebuild();
+                })
+                .setNegativeButton("Cancel", null).show();
+    }
+
+    private void nameDialog() {
+        android.widget.EditText f = ui.field("Your name", false);
+        f.setText(p.getString("userName", ""));
+        f.setSingleLine(true);
+        LinearLayout box = ui.col();
+        box.setPadding(ui.dp(22), ui.dp(8), ui.dp(22), 0);
+        box.addView(f, Ui.fill());
+        ui.dialog().setTitle("What should Margin call you?").setView(box)
+                .setPositiveButton("Save", (d, w) -> {
+                    p.edit().putString("userName", f.getText().toString().trim()).apply();
                     rebuild();
                 })
                 .setNegativeButton("Cancel", null).show();
