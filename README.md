@@ -58,9 +58,9 @@ It prefers Boox's own apps (NeoReader, Notes, Library, Dictionary) and falls bac
 | **Focus** | **Apps** | **Ask Margin** |
 | <img src="docs/images/preview-focus.jpg" width="240" alt="Focus"> | <img src="docs/images/preview-apps.jpg" width="240" alt="Apps"> | <img src="docs/images/preview-askmargin.jpg" width="240" alt="Ask Margin"> |
 | One thing, one timer, a week of focus | Every app, in calm greys | Select text in any app: explain, summarise or save it |
-| **Handwriting** | | |
-| <img src="docs/images/preview-handwriting.jpg" width="240" alt="Handwriting a task"> | | |
-| With a pen, tasks and your intention are written by hand | | |
+| **Handwriting** | **Settings** | |
+| <img src="docs/images/preview-handwriting.jpg" width="240" alt="Handwriting a task"> | <img src="docs/images/preview-settings.jpg" width="240" alt="Settings"> | |
+| With a pen, tasks and your intention are written by hand | Grouped, with icons | |
 
 ## Install
 
