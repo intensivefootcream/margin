@@ -73,6 +73,16 @@ final class CoverView extends View {
             paint.setColor(ui.accent);
             c.drawRect(w * 0.14f, h * 0.08f, w * 0.14f + Math.max(2, ui.dp(1.5f)), h * 0.92f, paint);
             int pad = (int) (w * 0.24f);
+            if (w < ui.dp(64)) {
+                // Too small for words: a few ruled lines, like a fresh notebook page.
+                paint.setColor(ui.ink ? 0xFF5A5A5A : 0xFFB8B2A6);
+                float lh = Math.max(1, ui.dp(1));
+                for (int i = 0; i < 4; i++) {
+                    float y = h * (0.22f + i * 0.12f);
+                    float end = i == 3 ? w * 0.6f : w * 0.84f;
+                    c.drawRect(pad, y, end, y + lh, paint);
+                }
+            } else {
             text.setColor(ui.fg);
             text.setTypeface(ui.serif);
             int tw = Math.max(1, w - pad - (int) (w * 0.1f));
@@ -98,6 +108,7 @@ final class CoverView extends View {
             text.setLetterSpacing(0.12f);
             c.drawText(ext.toUpperCase(Locale.ROOT), pad, h * 0.9f, text);
             text.setLetterSpacing(0);
+            }
         }
         paint.setStyle(Paint.Style.STROKE);
         paint.setStrokeWidth(Math.max(1, ui.dp(1)));
