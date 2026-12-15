@@ -403,7 +403,8 @@ public class SettingsActivity extends Activity {
         long checked = Updater.lastCheck(this);
         ui.add(col, ui.body(!ready.isEmpty() ? "Margin " + ready + " is ready. You have " + BuildConfig.VERSION_NAME + "."
                 : "You have Margin " + BuildConfig.VERSION_NAME + "." + (checked > 0
-                ? " Up to date when checked " + android.text.format.DateUtils.getRelativeTimeSpanString(checked).toString().toLowerCase(java.util.Locale.ROOT) + "." : "")), 6);
+                ? " Up to date when checked " + (System.currentTimeMillis() - checked < 60_000 ? "just now"
+                : android.text.format.DateUtils.getRelativeTimeSpanString(checked).toString().toLowerCase(java.util.Locale.ROOT)) + "." : "")), 6);
         ui.add(col, ready.isEmpty() ? ui.button("Check for updates", v -> checkUpdates(true))
                 : ui.solid("Update to " + ready, v -> checkUpdates(true)), 8);
         String um = Updater.mode(this);
