@@ -149,7 +149,7 @@ gradle :app:assembleRelease
 
 Without signing secrets the build is signed with the debug key. To sign with your own key, set `MARGIN_KEYSTORE` (path) and `MARGIN_KEYSTORE_PASSWORD`.
 
-**Releases are automatic:** push a tag like `v1.1` (it must match `versionName`), and the [Release workflow](.github/workflows/release.yml) builds, signs with the key stored in the repository secrets `MARGIN_KEYSTORE_BASE64` and `MARGIN_KEYSTORE_PASSWORD`, and publishes the release with `Margin.apk` attached. Release notes come from `docs/release-notes/<tag>.md`.
+**Releases are automatic:** push a tag like `v1.1` (it must match `versionName`), or open **Actions → Release → Run workflow** and type the version, and the [Release workflow](.github/workflows/release.yml) builds, signs with the key stored in the repository secrets `MARGIN_KEYSTORE_BASE64` and `MARGIN_KEYSTORE_PASSWORD`, and publishes the release with `Margin.apk` attached. Release notes come from `docs/release-notes/<tag>.md`.
 
 ### How the code is organised
 

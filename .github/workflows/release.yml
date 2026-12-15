@@ -7,9 +7,17 @@ name: Release
 #   MARGIN_KEYSTORE_BASE64   the keystore file, base64-encoded
 #   MARGIN_KEYSTORE_PASSWORD its password
 
+# Or run it from the Actions tab ("Run workflow") with a version like v1.0:
+# it then creates that tag on the branch you pick.
+
 on:
   push:
     tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Version tag to release, e.g. v1.0 (must match versionName)'
+        required: true
 
 permissions:
   contents: write
@@ -17,6 +25,8 @@ permissions:
 jobs:
   release:
     runs-on: ubuntu-latest
+    env:
+      TAG: ${{ inputs.version || github.ref_name }}
     steps:
       - uses: actions/checkout@v4
 
@@ -42,11 +52,11 @@ jobs:
 
       - name: Check the tag matches the app version
         run: |
-          TAG="${GITHUB_REF_NAME#v}"
+          V="${TAG#v}"
           VER=$(grep -oP "versionName '\K[^']+" app/build.gradle)
           echo "tag $TAG, versionName $VER"
-          if [ "$TAG" != "$VER" ]; then
-            echo "::error::Tag v$TAG doesn't match versionName $VER in app/build.gradle."
+          if [ "$V" != "$VER" ]; then
+            echo "::error::Tag $TAG doesn't match versionName $VER in app/build.gradle."
             exit 1
           fi
 
@@ -75,13 +85,13 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          NOTES_FILE=docs/release-notes/${GITHUB_REF_NAME}.md
+          NOTES_FILE=docs/release-notes/${TAG}.md
           if [ -f "$NOTES_FILE" ]; then NOTES="--notes-file $NOTES_FILE"; else NOTES="--generate-notes"; fi
-          if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
-            gh release upload "$GITHUB_REF_NAME" out/Margin.apk --clobber
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" out/Margin.apk --clobber
           else
-            gh release create "$GITHUB_REF_NAME" out/Margin.apk \
-              --title "Margin ${GITHUB_REF_NAME}" $NOTES
+            gh release create "$TAG" out/Margin.apk --target "$GITHUB_SHA" \
+              --title "Margin $TAG" $NOTES
           fi
       - name: Remove the key from the runner
         if: always()
