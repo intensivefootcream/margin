@@ -50,10 +50,15 @@ adb shell input keyevent KEYCODE_BACK
 adb shell am start -n app.margin/.MainActivity --es tab home --es open settings --es section home
 shot settingshome
 adb shell input keyevent KEYCODE_BACK
+for sec in today reading writing; do
+  adb shell am start -n app.margin/.MainActivity --es tab home --es open settings --es section $sec
+  shot settings$sec
+  adb shell input keyevent KEYCODE_BACK
+done
 adb shell am start -n app.margin/.MainActivity --es tab home --es open settings --es section tasks
 shot settingstasks
 adb shell input keyevent KEYCODE_BACK
-for pg in 0 1 2 5; do
+for pg in 0 1 2 5 6; do
   adb shell am start -n app.margin/.MainActivity --es tab home --es open tour --ei page $pg
   shot tour$pg
   adb shell input keyevent KEYCODE_BACK

@@ -43,7 +43,7 @@ public class SettingsActivity extends Activity {
     protected void onCreate(Bundle b) {
         super.onCreate(b);
         p = Store.prefs(this);
-        jumpTo = getIntent().getStringExtra("section");
+        jumpTo = legacy(getIntent().getStringExtra("section"));
         aiProvider = Ai.provider(this);
         String action = getIntent().getStringExtra("action");
         if (b == null && "notes".equals(action)) {
@@ -95,33 +95,72 @@ public class SettingsActivity extends Activity {
             return;
         }
 
-        // Home screen.
-        section(col, "home", "Home screen");
-        boolean isHome = isHome();
-        ui.add(col, ui.body(isHome ? "Margin is your home screen." : "Margin isn't your home screen yet."), 6);
-        if (!isHome) {
-            ui.add(col, ui.solid("Make Margin my home screen", v -> askForHome()), 10);
-            ui.add(col, helpText("If your tablet doesn't offer the choice, connect it to a computer and run:\n"
-                    + "adb shell cmd package set-home-activity app.margin/.MainActivity"), 8);
-        }
-        ui.add(col, helpText("Boox may put apps it thinks are unused to sleep, which hides them from other "
-                + "launchers. In the Boox app list, set the apps you use to never freeze."), 8);
+        // Today: you, your day, your goals.
+        section(col, "today", "Today");
         String who = p.getString("userName", "").trim();
-        ui.add(col, valueRow("Your name", who.isEmpty() ? "Not set" : who, "Home says good morning to you by name.",
-                v -> nameDialog()), 14);
-        boolean side = p.getBoolean("navSide", true);
-        ui.add(col, valueRow("Page tabs", side ? "Left side" : "Bottom",
-                side ? "A slim bar on the left, so pages keep their full height." : "Along the bottom, like a phone.",
-                v -> { p.edit().putBoolean("navSide", !side).apply(); rebuild(); }), 14);
-        ui.add(col, toggle("Hide Android's bar", "hideNavBar", Ui.hideNavDefault(this),
-                "The taskbar or Back, Home and Recents buttons along the bottom. Hidden: Margin gets the whole screen; "
-                + "swipe up from the bottom edge to show the bar for a moment."), 14);
-        ui.add(col, toggle("Hide Android's top bar", "hideTopBar", true,
-                "Time, battery and Wi-Fi are on Home already, so pages start at the very top. "
-                + "Swipe down from the top edge to see the bar for a moment."), 14);
+        ui.add(col, valueRow("Your name", who.isEmpty() ? "Not set" : who, "Today says good morning to you by name.",
+                v -> nameDialog()), 4);
         ui.add(col, toggle("Day summary", "dayBrief", true,
                 "3–4 sentences under the date, written by your AI from your intention, calendar, tasks and reading. "
                 + (Ai.ready(this) ? "" : "Needs AI to be set up.")), 14);
+        ui.add(col, toggle("Show Schedule", "showCalendar", true,
+                "Today's events from the calendars on this tablet. Only your AI sees them, for the day summary and Plan my day."), 4);
+        ui.add(col, valueRow(Apps.roleName(Apps.CALENDAR), Apps.roleLabel(this, Apps.CALENDAR), v -> pickRole(Apps.CALENDAR)), 4);
+        ui.add(col, caption("Daily goals"), 22);
+        ui.add(col, caption("Reading, minutes a day"), 10);
+        int[] rg = {15, 30, 45, 60, 90};
+        col.addView(numberChips(rg, p.getInt("goalRead", 30), v -> { p.edit().putInt("goalRead", v).apply(); rebuild(); }), topMargin(6));
+        ui.add(col, caption("Writing, minutes a day"), 14);
+        int[] wg = {10, 15, 30, 45, 60};
+        col.addView(numberChips(wg, p.getInt("goalWrite", 15), v -> { p.edit().putInt("goalWrite", v).apply(); rebuild(); }), topMargin(6));
+        boolean usage = Usage.allowed(this);
+        ui.add(col, valueRow("Count my reading and writing", usage ? "On" : "Off", v -> {
+            try { startActivity(Usage.settingsIntent(this)); }
+            catch (Exception e) { startActivity(new Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS)); }
+        }), 14);
+        ui.add(col, helpText("Uses Android's Usage access to add up time in reading apps (like NeoReader) and "
+                + "writing apps (like Boox Notes). Without it, Home shows focus time only. Nothing leaves the tablet. "
+                + "Long-press any app in Apps to say whether it counts as reading or writing."), 4);
+
+        ui.add(col, caption("Focus"), 22);
+        boolean dndOk = Focus.dndAllowed(this);
+        ui.add(col, valueRow("Do Not Disturb during focus",
+                p.getBoolean("focusDnd", false) && dndOk ? "On" : "Off", v -> {
+                    if (!dndOk) {
+                        p.edit().putBoolean("focusDnd", true).apply();
+                        startActivity(new Intent(Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS));
+                    } else {
+                        p.edit().putBoolean("focusDnd", !p.getBoolean("focusDnd", false)).apply();
+                        rebuild();
+                    }
+                }), 4);
+        ui.add(col, toggle("Open Apps during focus without asking", "focusAppsOk", false, null), 8);
+
+
+        // Reading: your books and the apps that open them.
+        section(col, "reading", "Reading");
+        ui.add(col, caption("Book folders"), 4);
+        List<Uri> folders = Library.folders(this);
+        if (folders.isEmpty()) ui.add(col, ui.body("No book folder chosen yet."), 6);
+        for (Uri f : folders) {
+            ui.add(col, valueRow(Library.folderName(f), "Remove", v -> {
+                Library.forgetFolder(this, f);
+                p.edit().putLong("libraryScanned", 0).apply();
+                rebuild();
+            }), 4);
+        }
+        ui.add(col, ui.button("Add a book folder", v -> {
+            try { startActivityForResult(Library.pickFolderIntent(), REQ_FOLDER); }
+            catch (Exception e) { Toast.makeText(this, "No folder picker on this device", Toast.LENGTH_LONG).show(); }
+        }), 10);
+
+        ui.add(col, caption("Apps"), 22);
+        for (String role : new String[]{Apps.READER, Apps.LIBRARY, Apps.DICT, Apps.BROWSER}) {
+            ui.add(col, valueRow(Apps.roleName(role), Apps.roleLabel(this, role), v -> pickRole(role)), 4);
+        }
+
+        // Writing: pen, journal, notebook app, and where notes are copied.
+        section(col, "writing", "Writing");
         ui.add(col, toggle("Write by hand on Home", "handInput", Ink.penPresent(),
                 "Intention and tasks open a writing pad for the pen. Off: type them."), 14);
         ui.add(col, toggle("Journal with the pen", "journalPen", Ink.penPresent(),
@@ -136,28 +175,14 @@ public class SettingsActivity extends Activity {
             }).show();
         }), 4);
         ui.add(col, helpText(PenJournal.about(tpl)), 0);
-        ui.add(col, toggle("Show Schedule on Home", "showCalendar", true,
-                "Today's events from the calendars on this tablet. Only your AI sees them, for the day summary and Plan my day."), 4);
+        ui.add(col, valueRow(Apps.roleName(Apps.NOTES), Apps.roleLabel(this, Apps.NOTES),
+                "Notebook opens this app.", v -> pickRole(Apps.NOTES)), 14);
+        if (Boox.isBoox(this)) {
+            ui.add(col, valueRow("Find Boox screens", "Notes, Library…", v -> booxScreens()), 8);
+            ui.add(col, helpText("Boox keeps Notes and Library inside its own home app. If Notebook or Library "
+                    + "doesn't open the right screen, try the ones listed here and pick the one that works."), 2);
+        }
 
-        // Gestures.
-        section(col, "gestures", "Gestures");
-        if (Gestures.helperWanted(this)) {
-            boolean on = Gestures.helperOn(this);
-            ui.add(col, valueRow("Margin gestures helper", on ? "On" : "Off",
-                    on ? "Lets gestures lock the tablet and open notifications. It reads nothing on your screen."
-                       : "Needed to lock the tablet and open notifications. Tap, then switch on Margin gestures.",
-                    v -> Gestures.openHelperSettings(this)), 6);
-            if (!on) ui.add(col, valueRow("Switch greyed out?", "App info",
-                    "Open App info → ⋮ → Allow restricted settings, then try the helper again.",
-                    v -> Gestures.openAppInfo(this)), 4);
-        }
-        ui.add(col, caption("Fingers"), 18);
-        for (String g : Gestures.ALL) {
-            if (Gestures.PEN2.equals(g)) continue;
-            ui.add(col, gestureRow(g), 4);
-        }
-        ui.add(col, caption("Pen"), 18);
-        ui.add(col, gestureRow(Gestures.PEN2), 4);
 
         // Look.
         section(col, "look", "Look");
@@ -178,68 +203,49 @@ public class SettingsActivity extends Activity {
                     i -> { p.edit().putString("accent", acc[i]).apply(); rebuild(); }), topMargin(6));
         }
         ui.add(col, toggle("Colour app icons", "colorIcons", false, "Off keeps icons in calm greys."), 14);
+
+        // Screen and gestures: how Margin sits on the tablet and how your fingers and pen move around.
+        section(col, "screen", "Screen & gestures");
+        boolean isHome = isHome();
+        ui.add(col, ui.body(isHome ? "Margin is your home screen." : "Margin isn't your home screen yet."), 6);
+        if (!isHome) {
+            ui.add(col, ui.solid("Make Margin my home screen", v -> askForHome()), 10);
+            ui.add(col, helpText("If your tablet doesn't offer the choice, connect it to a computer and run:\n"
+                    + "adb shell cmd package set-home-activity app.margin/.MainActivity"), 8);
+        }
+        ui.add(col, helpText("Boox may put apps it thinks are unused to sleep, which hides them from other "
+                + "launchers. In the Boox app list, set the apps you use to never freeze."), 8);
+        boolean side = p.getBoolean("navSide", true);
+        ui.add(col, valueRow("Page tabs", side ? "Left side" : "Bottom",
+                side ? "A slim bar on the left, so pages keep their full height." : "Along the bottom, like a phone.",
+                v -> { p.edit().putBoolean("navSide", !side).apply(); rebuild(); }), 14);
+        ui.add(col, toggle("Hide Android's bar", "hideNavBar", Ui.hideNavDefault(this),
+                "The taskbar or Back, Home and Recents buttons along the bottom. Hidden: Margin gets the whole screen; "
+                + "swipe up from the bottom edge to show the bar for a moment."), 14);
+        ui.add(col, toggle("Hide Android's top bar", "hideTopBar", true,
+                "Time, battery and Wi-Fi are on Home already, so pages start at the very top. "
+                + "Swipe down from the top edge to see the bar for a moment."), 14);
         ui.add(col, toggle("Clean the screen when changing pages", "cleanOnPage", false,
-                "A short black flash that clears e-ink ghosting. You can also tap any page title."), 14);
-
-        // Apps for each role.
-        section(col, "apps", "Your apps");
-        ui.add(col, helpText("Margin uses Boox's own apps when it finds them. Tap to choose another."), 4);
-        for (String role : Apps.ROLES) {
-            ui.add(col, valueRow(Apps.roleName(role), Apps.roleLabel(this, role), v -> pickRole(role)), 4);
+                "A short black flash that clears e-ink ghosting. A two-finger tap does it any time."), 14);
+        ui.add(col, caption("Gestures"), 22);
+        if (Gestures.helperWanted(this)) {
+            boolean on = Gestures.helperOn(this);
+            ui.add(col, valueRow("Margin gestures helper", on ? "On" : "Off",
+                    on ? "Lets gestures lock the tablet and open notifications. It reads nothing on your screen."
+                       : "Needed to lock the tablet and open notifications. Tap, then switch on Margin gestures.",
+                    v -> Gestures.openHelperSettings(this)), 6);
+            if (!on) ui.add(col, valueRow("Switch greyed out?", "App info",
+                    "Open App info → ⋮ → Allow restricted settings, then try the helper again.",
+                    v -> Gestures.openAppInfo(this)), 4);
         }
-        if (Boox.isBoox(this)) {
-            ui.add(col, valueRow("Find Boox screens", "Notes, Library…", v -> booxScreens()), 8);
-            ui.add(col, helpText("Boox keeps Notes and Library inside its own home app. If Notebook or Library "
-                    + "doesn't open the right screen, try the ones listed here and pick the one that works."), 2);
+        ui.add(col, caption("Fingers"), 14);
+        for (String g : Gestures.ALL) {
+            if (Gestures.PEN2.equals(g)) continue;
+            ui.add(col, gestureRow(g), 4);
         }
+        ui.add(col, caption("Pen"), 18);
+        ui.add(col, gestureRow(Gestures.PEN2), 4);
 
-        // Books.
-        section(col, "books", "Books");
-        List<Uri> folders = Library.folders(this);
-        if (folders.isEmpty()) ui.add(col, ui.body("No book folder chosen yet."), 6);
-        for (Uri f : folders) {
-            ui.add(col, valueRow(Library.folderName(f), "Remove", v -> {
-                Library.forgetFolder(this, f);
-                p.edit().putLong("libraryScanned", 0).apply();
-                rebuild();
-            }), 4);
-        }
-        ui.add(col, ui.button("Add a book folder", v -> {
-            try { startActivityForResult(Library.pickFolderIntent(), REQ_FOLDER); }
-            catch (Exception e) { Toast.makeText(this, "No folder picker on this device", Toast.LENGTH_LONG).show(); }
-        }), 10);
-
-        // Goals and activity.
-        section(col, "goals", "Daily goals");
-        ui.add(col, caption("Reading, minutes a day"), 4);
-        int[] rg = {15, 30, 45, 60, 90};
-        col.addView(numberChips(rg, p.getInt("goalRead", 30), v -> { p.edit().putInt("goalRead", v).apply(); rebuild(); }), topMargin(6));
-        ui.add(col, caption("Writing, minutes a day"), 14);
-        int[] wg = {10, 15, 30, 45, 60};
-        col.addView(numberChips(wg, p.getInt("goalWrite", 15), v -> { p.edit().putInt("goalWrite", v).apply(); rebuild(); }), topMargin(6));
-        boolean usage = Usage.allowed(this);
-        ui.add(col, valueRow("Count my reading and writing", usage ? "On" : "Off", v -> {
-            try { startActivity(Usage.settingsIntent(this)); }
-            catch (Exception e) { startActivity(new Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS)); }
-        }), 14);
-        ui.add(col, helpText("Uses Android's Usage access to add up time in reading apps (like NeoReader) and "
-                + "writing apps (like Boox Notes). Without it, Home shows focus time only. Nothing leaves the tablet. "
-                + "Long-press any app in Apps to say whether it counts as reading or writing."), 4);
-
-        // Focus.
-        section(col, "focus", "Focus");
-        boolean dndOk = Focus.dndAllowed(this);
-        ui.add(col, valueRow("Do Not Disturb during focus",
-                p.getBoolean("focusDnd", false) && dndOk ? "On" : "Off", v -> {
-                    if (!dndOk) {
-                        p.edit().putBoolean("focusDnd", true).apply();
-                        startActivity(new Intent(Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS));
-                    } else {
-                        p.edit().putBoolean("focusDnd", !p.getBoolean("focusDnd", false)).apply();
-                        rebuild();
-                    }
-                }), 4);
-        ui.add(col, toggle("Open Apps during focus without asking", "focusAppsOk", false, null), 8);
 
         // AI.
         aiSection(col);
@@ -324,7 +330,7 @@ public class SettingsActivity extends Activity {
         ui.add(col, helpText("No accounts, no ads, no tracking. Notes, tasks and settings live only on this "
                 + "tablet. The only data that leaves it is what you send to the AI provider you set up, "
                 + "directly and encrypted. Free and open source (MIT)."), 8);
-        ui.add(col, valueRow("Show the tour again", "6 pages", "What's where in Margin, with the first steps.",
+        ui.add(col, valueRow("Show the tour again", "8 pages", "What's where in Margin, with the first steps.",
                 v -> TourActivity.open(this)), 10);
         ui.add(col, ui.link("github.com/intensivefootcream/margin", v -> {
             try { startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/intensivefootcream/margin"))); }
@@ -355,18 +361,20 @@ public class SettingsActivity extends Activity {
         String look = (ui.clay ? "Clay" : ui.mono ? "Monochrome" : "Paper · " + accentName())
                 + (p.getBoolean("ink", false) ? " · dark" : "");
         Object[] tasksRow = {"tasks", "Tasks", R.drawable.ic_tasks, taskSub()};
+        String who = p.getString("userName", "").trim();
+        String today = (who.isEmpty() ? "" : who + " · ") + "Read " + p.getInt("goalRead", 30) + " · Write " + p.getInt("goalWrite", 15) + " min a day";
+        Object[] todayRow = {"today", "Today", R.drawable.ic_home_cfg, today};
+        Object[] readRow = {"reading", "Reading", R.drawable.ic_nav_read, Library.hasFolders(this) ? Library.folders(this).size() + " book folder" + (Library.folders(this).size() == 1 ? "" : "s") + " · " + Apps.roleShort(this, Apps.READER) : "No book folder yet"};
+        Object[] writeRow = {"writing", "Writing", R.drawable.ic_nav_write, (Ink.penPresent() ? "Pen, journal" : "Journal") + " · " + PenJournal.name(PenJournal.template(this))};
+        Object[] syncRow = {"sync", "Sync notes", R.drawable.ic_cloud, sync};
         Object[][][] groups = {
-                {{"home", "Home screen", R.drawable.ic_home_cfg, "Your name, page tabs, Android's bars, day summary"},
-                 {"look", "Look", R.drawable.ic_palette, look},
-                 {"gestures", "Gestures", R.drawable.ic_gesture, "Double-tap: " + Gestures.label(this, Gestures.action(this, Gestures.TAP2))
-                         + " · Pen: " + Gestures.label(this, Gestures.action(this, Gestures.PEN2))},
-                 {"apps", "Your apps", R.drawable.ic_nav_apps, "Reader, Boox Notes, Library, calendar"},
-                 {"books", "Books", R.drawable.ic_nav_read, Library.hasFolders(this) ? "Your book folders" : "No folder yet"}},
-                {{"goals", "Daily goals", R.drawable.ic_target, "Read " + p.getInt("goalRead", 30) + " min · Write " + p.getInt("goalWrite", 15) + " min"},
-                 {"focus", "Focus", R.drawable.ic_nav_focus, "Timer and Do Not Disturb"}},
                 TaskSync.available(this)
-                        ? new Object[][]{{"ai", "AI", R.drawable.ic_nav_ask, ai}, tasksRow, {"sync", "Sync notes", R.drawable.ic_cloud, sync}}
-                        : new Object[][]{{"ai", "AI", R.drawable.ic_nav_ask, ai}, {"sync", "Sync notes", R.drawable.ic_cloud, sync}},
+                        ? new Object[][]{todayRow, tasksRow, readRow, writeRow, syncRow}
+                        : new Object[][]{todayRow, readRow, writeRow, syncRow},
+                {{"look", "Look", R.drawable.ic_palette, look},
+                 {"screen", "Screen & gestures", R.drawable.ic_gesture, (sideNav() ? "Tabs on the side" : "Tabs at the bottom")
+                         + " · double-tap: " + Gestures.label(this, Gestures.action(this, Gestures.TAP2)).toLowerCase(java.util.Locale.ROOT)}},
+                {{"ai", "AI", R.drawable.ic_nav_ask, ai}},
                 {{"backup", "Your data", R.drawable.ic_box, "Export, back up, restore"},
                  {"about", "About", R.drawable.ic_info, "Margin " + BuildConfig.VERSION_NAME}},
         };
@@ -732,6 +740,19 @@ public class SettingsActivity extends Activity {
                     rebuild();
                 })
                 .setNegativeButton("Cancel", null).show();
+    }
+
+    /** Group names from before 2.0, still used by older links. */
+    private boolean sideNav() { return p.getBoolean("navSide", true); }
+
+    private static String legacy(String k) {
+        if (k == null) return null;
+        switch (k) {
+            case "home": case "gestures": return "screen";
+            case "apps": case "books": return "reading";
+            case "goals": case "focus": return "today";
+            default: return k;
+        }
     }
 
     private void nameDialog() {

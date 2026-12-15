@@ -29,13 +29,14 @@ public class TourActivity extends Activity {
 
     // {sketch, title, words, action label (or "")}
     private static final String[][] PAGES = {
-            {"welcome", "Welcome to Margin", "A calm home for your tablet: read more, write more, stay focused. Here is what's where, in six short pages.", ""},
+            {"welcome", "Welcome to Margin", "A calm home for your tablet: read more, write more, stay focused. Here is what's where, in seven short pages.", ""},
             {"home", "Home: your day on one page", "Your intention, today's calendar, tasks, the book you're reading and how the day is going. Tap + to add something. With a pen, you write it by hand.", ""},
             {"library", "Library: your books as covers", "Choose the folder where your books live. Tap a cover to open it in your reader, and it shows on Home under Continue reading.", "Choose my book folder"},
             {"notes", "Notes: write with the pen", "Notebook opens Boox Notes. Journal is a page with a gentle template that you fill in with the pen. Only the pen writes: fingers turn pages.", ""},
             {"focus", "Focus: one thing at a time", "Choose reading or writing and how long. Margin opens it and keeps other apps one step further away until the time is up.", ""},
             {"ai", "AI, only if you want it", "Add your own key and Margin writes a short summary of your day, reads your handwriting and helps plan. Gemini is free to start. Everything works without it.", "Set up AI"},
-            {"gear", "Make Margin your home", "Settings is the small gear at the top of Home: themes, apps, AI and more. Last step: choose Margin as your home screen.", "Make Margin my home screen"},
+            {"gestures", "Fingers move, the pen writes", "Double-tap empty space to lock the tablet. Swipe down for notifications, up for Apps. Tap with two fingers to clean the screen. Press the pen's button twice to open your journal.", "Choose my gestures"},
+            {"gear", "Make Margin your home", "Settings sits at the foot of the side bar: themes, apps, gestures, AI and more. Last step: choose Margin as your home screen.", "Make Margin my home screen"},
     };
 
     static boolean due(Context c) { return !Store.prefs(c).getBoolean("toured", false); }
@@ -163,6 +164,9 @@ public class TourActivity extends Activity {
                 break;
             case "ai":
                 SettingsActivity.open(this, "ai");
+                break;
+            case "gestures":
+                SettingsActivity.open(this, "screen");
                 break;
             default:
                 RoleManager rm = getSystemService(RoleManager.class);
@@ -355,8 +359,37 @@ public class TourActivity extends Activity {
                     c.drawPath(p, sp);
                     break;
                 }
+                case "gestures": {
+                    // A double tap, a swipe each way, and the pen's button.
+                    float cx = page.centerX(), cy = page.top + (page.height()) * 0.38f;
+                    Paint ring = new Paint(Paint.ANTI_ALIAS_FLAG);
+                    ring.setStyle(Paint.Style.STROKE);
+                    ring.setStrokeWidth(d(2));
+                    ring.setColor(ui.accent);
+                    c.drawCircle(cx, cy, d(10), fill);
+                    c.drawCircle(cx, cy, d(20), ring);
+                    c.drawCircle(cx, cy, d(30), ring);
+                    Paint arrow = new Paint(line);
+                    arrow.setStrokeWidth(d(2));
+                    arrow.setStrokeCap(Paint.Cap.ROUND);
+                    float ax = x0 + d(14), bx = x1 - d(14), top = cy - d(34), bottom = cy + d(34);
+                    c.drawLine(ax, top, ax, bottom, arrow);
+                    c.drawLine(ax - d(7), bottom - d(8), ax, bottom, arrow);
+                    c.drawLine(ax + d(7), bottom - d(8), ax, bottom, arrow);
+                    c.drawLine(bx, top, bx, bottom, arrow);
+                    c.drawLine(bx - d(7), top + d(8), bx, top, arrow);
+                    c.drawLine(bx + d(7), top + d(8), bx, top, arrow);
+                    // The pen, with its button.
+                    float py = page.bottom - d(48);
+                    Paint pen = new Paint(line);
+                    pen.setStrokeWidth(d(9));
+                    pen.setStrokeCap(Paint.Cap.ROUND);
+                    c.drawLine(cx - d(44), py + d(14), cx + d(36), py - d(10), pen);
+                    c.drawCircle(cx + d(4), py, d(4), accent);
+                    break;
+                }
                 default: {
-                    // The gear on Home.
+                    // Settings at the foot of the side bar.
                     c.drawText("TUESDAY · GOOD MORNING", x0, y, text);
                     float gx = x1 - d(6), gy = y - d(4);
                     Paint ring = new Paint(Paint.ANTI_ALIAS_FLAG);
