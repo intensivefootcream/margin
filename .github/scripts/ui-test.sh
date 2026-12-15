@@ -76,6 +76,15 @@ shot focusclay
 adb shell am start -n app.margin/.MainActivity --es tab home --es theme paper
 sleep 2
 
+echo "== hide Android's bar =="
+adb shell am start -n app.margin/.MainActivity --es tab home --ez hideNav true
+shot homehidenav 5
+adb shell am start -n app.margin/.MainActivity --es tab home --es open settings --es section home
+shot settingshomehide
+adb shell input keyevent KEYCODE_BACK
+adb shell am start -n app.margin/.MainActivity --es tab home --ez hideNav false
+sleep 2
+
 echo "== gestures =="
 adb shell am start -n app.margin/.MainActivity --es tab home --es open settings --es section gestures
 shot settingsgest

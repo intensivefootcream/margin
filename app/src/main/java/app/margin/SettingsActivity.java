@@ -110,8 +110,9 @@ public class SettingsActivity extends Activity {
         ui.add(col, valueRow("Page tabs", side ? "Left side" : "Bottom",
                 side ? "A slim bar on the left, so Android's own bar keeps the bottom." : "Along the bottom, like a phone.",
                 v -> { p.edit().putBoolean("navSide", !side).remove("hideNavBar").apply(); rebuild(); }), 14);
-        ui.add(col, toggle("Hide Android's button bar", "hideNavBar", Ui.hideNavDefault(this),
-                "More room on Margin's pages. Swipe up from the bottom edge to show Back, Home and Recents."), 14);
+        ui.add(col, toggle("Hide Android's bar", "hideNavBar", Ui.hideNavDefault(this),
+                "The taskbar or Back, Home and Recents buttons along the bottom. Hidden: Margin gets the whole screen; "
+                + "swipe up from the bottom edge to show the bar for a moment."), 14);
         ui.add(col, toggle("Day summary", "dayBrief", true,
                 "3–4 sentences under the date, written by your AI from your intention, calendar, tasks and reading. "
                 + (Ai.ready(this) ? "" : "Needs AI to be set up.")), 14);
@@ -349,7 +350,7 @@ public class SettingsActivity extends Activity {
                 + (p.getBoolean("ink", false) ? " · dark" : "");
         Object[] tasksRow = {"tasks", "Tasks", R.drawable.ic_tasks, taskSub()};
         Object[][][] groups = {
-                {{"home", "Home screen", R.drawable.ic_home_cfg, "Day summary, handwriting, journal, schedule"},
+                {{"home", "Home screen", R.drawable.ic_home_cfg, "Page tabs, Android's bar, day summary, handwriting"},
                  {"look", "Look", R.drawable.ic_palette, look},
                  {"gestures", "Gestures", R.drawable.ic_gesture, "Double-tap: " + Gestures.label(this, Gestures.action(this, Gestures.TAP2))
                          + " · Pen: " + Gestures.label(this, Gestures.action(this, Gestures.PEN2))},

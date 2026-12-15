@@ -178,7 +178,7 @@ Check the key has credit on the provider's site, then **Settings → AI → Choo
 
 <details><summary>Where are Back, Home and Recents?</summary>
 
-With the page tabs on the left (the default), Android's bar stays where it is. With the tabs at the bottom and button navigation, Margin tucks Android's bar away on its own pages: swipe up from the bottom edge to show it, or turn off **Settings → Home screen → Hide Android's button bar**.
+With the page tabs on the left (the default), Android's bar stays where it is. With the tabs at the bottom and button navigation, Margin tucks Android's bar away on its own pages: swipe up from the bottom edge to show it, or switch it with **Settings → Home screen → Hide Android's bar** (it hides the taskbar too).
 </details>
 
 <details><summary>Google says "Google hasn't verified this app"</summary>

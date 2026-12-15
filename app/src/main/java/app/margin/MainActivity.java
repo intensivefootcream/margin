@@ -125,6 +125,11 @@ public class MainActivity extends Activity {
             Store.prefs(this).edit().putString("theme", i.getStringExtra("theme")).apply();
             i.removeExtra("theme");
         }
+        if (BuildConfig.DEBUG && i.hasExtra("hideNav")) {
+            Store.prefs(this).edit().putBoolean("hideNavBar", i.getBooleanExtra("hideNav", false)).apply();
+            i.removeExtra("hideNav");
+            Ui.tuckNavigation(this);
+        }
         String t = i.getStringExtra("tab");
         if (t != null) for (String x : TABS) if (x.equals(t)) tab = t;
         String open = i.getStringExtra("open");
