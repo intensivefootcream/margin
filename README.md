@@ -54,10 +54,13 @@ It prefers Boox's own apps (NeoReader, Notes, Library, Dictionary) and falls bac
 | Home | Library | Notes |
 |---|---|---|
 | <img src="docs/images/preview-home.jpg" width="240" alt="Home"> | <img src="docs/images/preview-library.jpg" width="240" alt="Library"> | <img src="docs/images/preview-notes.jpg" width="240" alt="Notes"> |
-| Today's intention, minutes so far, books to continue, tasks | Your books as covers, turned like pages | Handwrite in Boox Notes, or type a note or journal |
+| Intention, today's calendar, tasks (typed or handwritten), books, progress | Your books as covers, turned like pages | Handwrite in Boox Notes, or type a note or journal |
 | **Focus** | **Apps** | **Ask Margin** |
 | <img src="docs/images/preview-focus.jpg" width="240" alt="Focus"> | <img src="docs/images/preview-apps.jpg" width="240" alt="Apps"> | <img src="docs/images/preview-askmargin.jpg" width="240" alt="Ask Margin"> |
 | One thing, one timer, a week of focus | Every app, in calm greys | Select text in any app: explain, summarise or save it |
+| **Handwriting** | | |
+| <img src="docs/images/preview-handwriting.jpg" width="240" alt="Handwriting a task"> | | |
+| With a pen, tasks and your intention are written by hand | | |
 
 ## Install
 
