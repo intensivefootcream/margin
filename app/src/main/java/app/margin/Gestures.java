@@ -65,7 +65,7 @@ final class Gestures {
 
     // The actions.
     static final String[] ACTIONS = {"none", "lock", "clean", "notifications", "quick", "recents", "screenshot",
-            "handwrite", "task", "note", "home", "read", "write", "focus", "ask", "apps", "settings"};
+            "handwrite", "notebook", "task", "note", "home", "read", "write", "focus", "ask", "apps", "settings"};
 
     static String label(Context c, String a) {
         if (a.startsWith("app:")) return Apps.label(c, a.substring(4));
@@ -77,7 +77,8 @@ final class Gestures {
             case "quick": return "Quick settings";
             case "recents": return "Recent apps";
             case "screenshot": return "Screenshot";
-            case "handwrite": return "Handwrite (journal)";
+            case "handwrite": return "Journal (write by hand)";
+            case "notebook": return "Notebook (Boox Notes)";
             case "task": return "New task";
             case "note": return "Quick note";
             case "home": return "Home page";

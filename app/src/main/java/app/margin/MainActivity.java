@@ -68,6 +68,9 @@ public class MainActivity extends Activity {
     private TextView clock, battery, focusLeft;
     private final Handler main = new Handler(Looper.getMainLooper());
     private Gestures.Watcher gestures;
+    /** How much Today leaves out to fit one screen (0 = everything). */
+    private int homeFit = 0;
+    private TextView railTime, railStat;
 
     // Ask page state survives page switches.
     private final List<String[]> chat = new ArrayList<>();
@@ -233,6 +236,7 @@ public class MainActivity extends Activity {
         switch (a) {
             case "clean": Ui.cleanScreen(this); break;
             case "handwrite": NoteActivity.journal(this); break;
+            case "notebook": openRole(Apps.NOTES); break;
             case "task": addTask(); break;
             case "note": NoteActivity.newNote(this, "note"); break;
             case "settings": SettingsActivity.open(this, null); break;
@@ -300,6 +304,7 @@ public class MainActivity extends Activity {
             root.addView(nav(), Ui.fill());
             setContentView(root);
         }
+        homeFit = 0;
         render();
     }
 
@@ -316,6 +321,17 @@ public class MainActivity extends Activity {
         }
         View fill = new View(this);
         bar.addView(fill, new LinearLayout.LayoutParams(1, 0, 1f));
+        railTime = railStat = null;
+        if (!HOME.equals(tab)) {
+            // Android's top bar is hidden, so the time, Wi-Fi and battery live here on every other page.
+            railTime = ui.text("", 15, ui.serif, ui.fg);
+            railTime.setGravity(Gravity.CENTER);
+            railStat = ui.text("", 10.5f, ui.sans, ui.muted);
+            railStat.setGravity(Gravity.CENTER);
+            railStat.setLineSpacing(0, 1.15f);
+            bar.addView(railTime, Ui.fill());
+            bar.addView(railStat, ui.margins(Ui.fill(), 0, 2, 0, 10));
+        }
         bar.addView(railCell(R.drawable.ic_gear, "Settings", false, v -> SettingsActivity.open(this, null)), Ui.fill());
         return bar;
     }
@@ -391,6 +407,9 @@ public class MainActivity extends Activity {
             default: v = homePage();
         }
         content.addView(ui.page(v, 720));
+        updateClock();
+        Intent bat = registerReceiver(null, new IntentFilter(Intent.ACTION_BATTERY_CHANGED));
+        if (bat != null) showBattery(bat);
     }
 
     /** Width of the page column in dp, for grids. */
@@ -406,8 +425,6 @@ public class MainActivity extends Activity {
         TextView t = ui.title(title);
         h.addView(t, Ui.weight(1));
         if (right != null) h.addView(right, Ui.wrap());
-        t.setOnClickListener(v -> Ui.cleanScreen(this));
-        t.setOnLongClickListener(v -> { SettingsActivity.open(this, null); return true; });
         return h;
     }
 
@@ -463,8 +480,6 @@ public class MainActivity extends Activity {
         right.addView(clock, Ui.wrap());
         right.addView(battery, Ui.wrap());
         head.addView(right, Ui.wrap());
-        head.setOnClickListener(v -> Ui.cleanScreen(this));
-        head.setOnLongClickListener(v -> { SettingsActivity.open(this, null); return true; });
         col.addView(head, Ui.fill());
         col.addView(ui.rule(2));
         updateClock();
@@ -475,6 +490,10 @@ public class MainActivity extends Activity {
             TextView brief = ui.text(cached != null ? cached : "Writing a few lines about your day…", 17,
                     ui.serif, cached != null ? ui.fg : ui.muted);
             brief.setLineSpacing(0, 1.3f);
+            if (homeFit >= 5) {
+                brief.setMaxLines(3);
+                brief.setEllipsize(TextUtils.TruncateAt.END);
+            }
             brief.setPadding(0, ui.dp(14), 0, ui.dp(4));
             ui.press(brief);
             Brief.Done show = text -> runOnUiThread(() -> {
@@ -559,15 +578,16 @@ public class MainActivity extends Activity {
                 List<Cal.Event> list = Cal.today(this);
                 events = list.size();
                 long t = System.currentTimeMillis();
-                // Room for four: finished events make way for what's still ahead.
+                // Room for four (fewer on a small screen): finished events make way for what's still ahead.
+                int room = homeFit >= 4 ? 2 : homeFit >= 1 ? 3 : 4;
                 List<Cal.Event> keep = new ArrayList<>(list);
-                for (int i = 0; i < keep.size() && keep.size() > 4; ) {
+                for (int i = 0; i < keep.size() && keep.size() > room; ) {
                     Cal.Event e = keep.get(i);
                     if (!e.allDay && e.end < t) keep.remove(i); else i++;
                 }
                 int shownEv = 0;
                 for (Cal.Event e : keep) {
-                    if (shownEv >= 4) break;
+                    if (shownEv >= room) break;
                     ui.add(col, eventRow(e, t), shownEv == 0 ? 6 : 0);
                     shownEv++;
                 }
@@ -586,7 +606,7 @@ public class MainActivity extends Activity {
         int open = 0;
         for (JSONObject t : tasks) if (!t.optBoolean("done")) open++;
         int shown = 0;
-        int maxTasks = 5;
+        int maxTasks = homeFit >= 6 ? 3 : homeFit >= 4 ? 4 : 5;
         for (JSONObject t : tasks) {
             if (shown >= maxTasks) break;
             if (t.optBoolean("done") && open >= maxTasks) continue;
@@ -627,24 +647,52 @@ public class MainActivity extends Activity {
             empty.setOnClickListener(v -> go(READ));
             ui.add(col, empty, 10);
         } else {
-            int n = Math.min(events > 1 ? 2 : 3, recent.size());
+            int n = Math.min(homeFit >= 1 ? 1 : events > 1 ? 2 : 3, recent.size());
             for (int i = 0; i < n; i++) ui.add(col, bookLine(recent.get(i)), i == 0 ? 6 : 0);
         }
 
         // Progress: minutes read, written and focused.
-        ui.flex(col, 40);
-        ui.add(col, ui.label("Progress"), 28);
-        ui.add(col, today(), 12);
+        if (homeFit < 3) {
+            ui.flex(col, 40);
+            ui.add(col, ui.label("Progress"), 28);
+            ui.add(col, today(), 12);
+        }
 
-        // Four ways to begin: handwrite, type, journal, focus.
+        // Four ways to begin: handwrite, type, journal, focus. The first thing to go on a small screen.
+        if (homeFit >= 2) {
+            fitHome(sv);
+            return outer;
+        }
         ui.flex(col, 56);
         LinearLayout acts = ui.row();
-        acts.addView(action(R.drawable.ic_nav_write, "Handwrite", v -> openRole(Apps.NOTES)), ui.margins(Ui.weight(1), 0, 0, 6, 0));
+        acts.addView(action(R.drawable.ic_nav_write, "Notebook", v -> openRole(Apps.NOTES)), ui.margins(Ui.weight(1), 0, 0, 6, 0));
         acts.addView(action(R.drawable.ic_type, "Type", v -> NoteActivity.newNote(this, "note")), ui.margins(Ui.weight(1), 6, 0, 6, 0));
         acts.addView(action(R.drawable.ic_journal, "Journal", v -> NoteActivity.journal(this)), ui.margins(Ui.weight(1), 6, 0, 6, 0));
         acts.addView(action(R.drawable.ic_nav_focus, "Focus", v -> go(FOCUS)), ui.margins(Ui.weight(1), 6, 0, 0, 0));
         ui.add(col, acts, 30);
+        fitHome(sv);
         return outer;
+    }
+
+    /**
+     * Today is one page, never a scroll: if it doesn't fit, it's drawn again with less
+     * (fewer books, events and tasks; then without the shortcuts and Progress), before
+     * anything reaches the screen.
+     */
+    private void fitHome(ScrollView sv) {
+        sv.getViewTreeObserver().addOnPreDrawListener(new android.view.ViewTreeObserver.OnPreDrawListener() {
+            @Override
+            public boolean onPreDraw() {
+                sv.getViewTreeObserver().removeOnPreDrawListener(this);
+                View c = sv.getChildAt(0);
+                if (c != null && HOME.equals(tab) && homeFit < 6 && c.getHeight() > sv.getHeight() + 2) {
+                    homeFit++;
+                    main.post(MainActivity.this::render);
+                    return false;
+                }
+                return true;
+            }
+        });
     }
 
     /** A section heading with an optional link on the right. */
@@ -1004,7 +1052,9 @@ public class MainActivity extends Activity {
     }
 
     private void updateClock() {
-        if (clock != null) clock.setText(DateFormat.getTimeFormat(this).format(new Date()));
+        String now = DateFormat.getTimeFormat(this).format(new Date());
+        if (clock != null) clock.setText(now);
+        if (railTime != null) railTime.setText(now);
     }
 
     private Intent lastBattery;
@@ -1021,7 +1071,7 @@ public class MainActivity extends Activity {
     }
 
     private void showBattery(Intent i) {
-        if (battery == null) return;
+        if (battery == null && railStat == null) return;
         int level = i.getIntExtra(BatteryManager.EXTRA_LEVEL, -1);
         int scale = i.getIntExtra(BatteryManager.EXTRA_SCALE, 100);
         int status = i.getIntExtra(BatteryManager.EXTRA_STATUS, -1);
@@ -1029,7 +1079,9 @@ public class MainActivity extends Activity {
         boolean charging = status == BatteryManager.BATTERY_STATUS_CHARGING || status == BatteryManager.BATTERY_STATUS_FULL;
         lastBattery = i;
         String net = Ui.network(this);
-        battery.setText((net.isEmpty() ? "" : net + " · ") + (level * 100 / Math.max(1, scale)) + "%" + (charging ? " · charging" : ""));
+        int pct = level * 100 / Math.max(1, scale);
+        if (battery != null) battery.setText((net.isEmpty() ? "" : net + " · ") + pct + "%" + (charging ? " · charging" : ""));
+        if (railStat != null) railStat.setText((net.isEmpty() ? "" : net + "\n") + pct + "%" + (charging ? " ⚡" : ""));
     }
 
     private void updateFocusLeft() {
@@ -1235,7 +1287,7 @@ public class MainActivity extends Activity {
         big.addView(ui.icon(R.drawable.ic_nav_write, 40, ui.fg));
         LinearLayout bt = ui.col();
         bt.setPadding(ui.dp(20), 0, 0, 0);
-        bt.addView(ui.text("Handwrite", 24, ui.serif, ui.fg));
+        bt.addView(ui.text("Notebook", 24, ui.serif, ui.fg));
         bt.addView(ui.meta("Opens " + notesLabel));
         big.addView(bt, Ui.weight(1));
         big.addView(ui.text("›", 30, ui.serif, ui.muted));

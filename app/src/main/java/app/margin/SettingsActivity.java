@@ -189,7 +189,7 @@ public class SettingsActivity extends Activity {
         }
         if (Boox.isBoox(this)) {
             ui.add(col, valueRow("Find Boox screens", "Notes, Library…", v -> booxScreens()), 8);
-            ui.add(col, helpText("Boox keeps Notes and Library inside its own home app. If Handwrite or Library "
+            ui.add(col, helpText("Boox keeps Notes and Library inside its own home app. If Notebook or Library "
                     + "doesn't open the right screen, try the ones listed here and pick the one that works."), 2);
         }
 
@@ -974,7 +974,7 @@ public class SettingsActivity extends Activity {
         List<android.content.ComponentName> all = Boox.screens(this);
         if (all.isEmpty()) {
             ui.dialog().setMessage("Margin couldn't see any Boox screens it is allowed to open. "
-                    + "Handwrite and Library will open the Boox home screen instead.")
+                    + "Notebook and Library will open the Boox home screen instead.")
                     .setPositiveButton("OK", null).show();
             return;
         }
@@ -989,7 +989,7 @@ public class SettingsActivity extends Activity {
         ui.dialog().setTitle("Boox screens").setItems(names, (d, w) -> {
             android.content.ComponentName cn = all.get(w);
             ui.dialog().setTitle(names[w])
-                    .setItems(new String[]{"Try it", "Use for Handwrite", "Use for Library"}, (x, y) -> {
+                    .setItems(new String[]{"Try it", "Use for Notebook", "Use for Library"}, (x, y) -> {
                         if (y == 0) {
                             if (!Boox.open(this, cn)) Toast.makeText(this, "Boox didn't allow that one", Toast.LENGTH_SHORT).show();
                         } else {

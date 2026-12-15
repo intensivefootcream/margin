@@ -27,7 +27,7 @@ flowchart LR
     H --> F[Focus<br/>one thing, one timer]
     H --> A[Ask<br/>AI with your own key]
     R -- opens in --> N[NeoReader or your reader]
-    W -- Handwrite --> B[Boox Notes]
+    W -- Notebook --> B[Boox Notes]
     X[Any app: select text] -- Ask Margin --> A
     A -- plans, tasks, summaries --> H
 ```
@@ -54,7 +54,7 @@ It prefers Boox's own apps (NeoReader, Notes, Library, Dictionary) and falls bac
 | Home | Library | Notes |
 |---|---|---|
 | <img src="docs/images/preview-home.jpg" width="240" alt="Home"> | <img src="docs/images/preview-library.jpg" width="240" alt="Library"> | <img src="docs/images/preview-notes.jpg" width="240" alt="Notes"> |
-| Intention, today's calendar, tasks (typed or handwritten), books, progress | Your books as covers, turned like pages | Handwrite in Boox Notes, or type a note or journal |
+| Intention, today's calendar, tasks (typed or handwritten), books, progress | Your books as covers, turned like pages | A notebook in Boox Notes, or type a note or journal |
 | **Focus** | **Apps** | **Ask Margin** |
 | <img src="docs/images/preview-focus.jpg" width="240" alt="Focus"> | <img src="docs/images/preview-apps.jpg" width="240" alt="Apps"> | <img src="docs/images/preview-askmargin.jpg" width="240" alt="Ask Margin"> |
 | One thing, one timer, a week of focus | Every app, in calm greys | Select text in any app: explain, summarise or save it |
@@ -109,13 +109,13 @@ To go back to the Boox launcher at any time: **Settings → Apps → Default app
   | Press and hold empty space | Nothing (choose one) |
 
   Locking and notifications need the **Margin gestures** helper: **Settings → Gestures → Margin gestures helper → On**. Without it, every other gesture still works.
-- **More room at the top:** Android's top bar and taskbar are hidden on Margin's pages; Home shows the time, Wi-Fi and battery itself. Swipe down from the top edge to see the bar for a moment, or keep it in **Settings → Home screen → Hide Android's top bar**. Add **Your name** there (or in the tour) and Home greets you by it.
-- **Home:** **Intention**, **Schedule** (today's calendar), **Tasks**, **Continue reading** and **Progress**, one under the other. With a pen, the intention and new tasks open a writing pad and stay in your handwriting (switch to typing in the pad, or in Settings). Tap a task to tick it, long-press to edit or delete. Tap the date to clean the screen (a quick black flash that clears ghosting). The gear at the top opens Settings, grouped by topic. **Handwrite**, **Type**, **Journal** and **Focus** are one tap away.
+- **More room at the top:** Android's top bar and taskbar are hidden on Margin's pages; Home shows the time, Wi-Fi and battery itself, and the other pages show them at the foot of the side bar. Swipe down from the top edge to see the bar for a moment, or keep it in **Settings → Home screen → Hide Android's top bar**. Add **Your name** there (or in the tour) and Home greets you by it.
+- **Home:** **Intention**, **Schedule** (today's calendar), **Tasks**, **Continue reading** and **Progress**, one under the other. With a pen, the intention and new tasks open a writing pad and stay in your handwriting (switch to typing in the pad, or in Settings). Tap a task to tick it, long-press to edit or delete. Today always fits one screen: on a small screen it shows fewer events, tasks and books rather than scrolling. **Notebook**, **Type**, **Journal** and **Focus** are one tap away when there is room. Tap with two fingers to clean the screen (a quick black flash that clears ghosting).
 - **Library:** your books as covers. Search, sort by Recent, A–Z or New, and turn pages by swiping sideways, tapping **Next**, or with page keys. Books you open appear on Home under **Continue reading**.
 - **Tasks from Google Tasks and Microsoft To Do** (switched on in the next update): **Settings → Tasks → + Google Tasks** or **+ Microsoft To Do**, sign in, done. Add as many accounts as you like. Their tasks sit in the same list as Margin's own, with the list's name in small grey letters. Tick, edit or delete them on Home, and choose where new typed tasks go. Home shows tasks that are due today, overdue or undated.
 - **Day summary:** with AI set up, three or four plain sentences under the date sum up your day from your intention, schedule, tasks, books and focus. It changes only when your day does. Switch it off in **Settings → Home screen → Day summary**. Email isn't included: Margin doesn't read your mail.
 - **Journal:** with a pen, **Journal** opens a paper page to write on. Only the pen writes; fingers turn pages with a sideways swipe (or tap **‹ ›**), add pages with **+ Page**, erase and undo from the top bar. Pick a template in **More** or **Settings → Home screen**: Five-minute gratitude, Evening reflection, Morning pages, Daily log, lined or dotted. **To text** asks your AI to read the pages and keeps the text with the journal, so it can be searched and synced.
-- **Notes:** **Handwrite** opens Boox Notes. **Type a note** and **Journal** open Margin's own paper page. In a note, **✦ AI** can tidy, summarise, find tasks, ask you questions or suggest a next paragraph. **More → Send to Keep or another app** shares it.
+- **Notes:** **Notebook** opens Boox Notes. **Type a note** and **Journal** open Margin's own paper page. In a note, **✦ AI** can tidy, summarise, find tasks, ask you questions or suggest a next paragraph. **More → Send to Keep or another app** shares it.
 - **Sync notes (Settings):** every save is copied to a **folder** you pick (as Markdown, for Boox Cloud, Dropbox, Drive or Syncthing to carry) and/or to **Notion**, as pages inside a page you choose. Google doesn't offer Keep sync to personal accounts, so Keep is reached with **Send**.
 - **Focus:** choose Reading, Writing or an app, choose minutes, **Start focus**. Margin opens that app; Home shows the minutes left; the app list asks before opening during a session.
 - **Ask:** **Plan my day**, **Tidy my notes**, **Reflect on today**, **Weekly review**, or ask anything. Answers can become tasks or notes.
@@ -158,9 +158,9 @@ Boox can freeze apps it thinks you don't use, and frozen apps are hidden from ot
 Choose Margin again under the system's **Home app** setting, or use the `adb` command in [Install](#install). Some firmware updates reset the default home app.
 </details>
 
-<details><summary>Handwrite or Boox Library opens the wrong screen</summary>
+<details><summary>Notebook or Boox Library opens the wrong screen</summary>
 
-Boox keeps Notes and Library inside its own home app, and their screen names vary by firmware. Open **Settings → Your apps → Find Boox screens**, tap **Try it** on a few, then **Use for Handwrite** or **Use for Library** on the one that works.
+Boox keeps Notes and Library inside its own home app, and their screen names vary by firmware. Open **Settings → Your apps → Find Boox screens**, tap **Try it** on a few, then **Use for Notebook** or **Use for Library** on the one that works.
 </details>
 
 <details><summary>A book opens in the wrong app, or asks every time</summary>

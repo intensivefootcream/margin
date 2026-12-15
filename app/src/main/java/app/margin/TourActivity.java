@@ -32,7 +32,7 @@ public class TourActivity extends Activity {
             {"welcome", "Welcome to Margin", "A calm home for your tablet: read more, write more, stay focused. Here is what's where, in six short pages.", ""},
             {"home", "Home: your day on one page", "Your intention, today's calendar, tasks, the book you're reading and how the day is going. Tap + to add something. With a pen, you write it by hand.", ""},
             {"library", "Library: your books as covers", "Choose the folder where your books live. Tap a cover to open it in your reader, and it shows on Home under Continue reading.", "Choose my book folder"},
-            {"notes", "Notes: write with the pen", "Handwrite opens Boox Notes. Journal is a page with a gentle template that you fill in with the pen. Only the pen writes: fingers turn pages.", ""},
+            {"notes", "Notes: write with the pen", "Notebook opens Boox Notes. Journal is a page with a gentle template that you fill in with the pen. Only the pen writes: fingers turn pages.", ""},
             {"focus", "Focus: one thing at a time", "Choose reading or writing and how long. Margin opens it and keeps other apps one step further away until the time is up.", ""},
             {"ai", "AI, only if you want it", "Add your own key and Margin writes a short summary of your day, reads your handwriting and helps plan. Gemini is free to start. Everything works without it.", "Set up AI"},
             {"gear", "Make Margin your home", "Settings is the small gear at the top of Home: themes, apps, AI and more. Last step: choose Margin as your home screen.", "Make Margin my home screen"},
