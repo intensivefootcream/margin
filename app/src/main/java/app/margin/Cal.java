@@ -14,9 +14,10 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Today's events from the calendars already on the tablet (Google, Exchange,
- * Boox's own…), read on the device. Optional: Margin asks only when you tap
- * "Show my calendar".
+ * Today's events from the calendars Android syncs on the tablet (Google, Outlook,
+ * CalDAV through DAVx5…), read on the device. Boox's own Calendar is a notebook
+ * whose entries stay inside it, so they can't be shown. You choose which
+ * calendars appear on Home.
  */
 final class Cal {
     private Cal() {}
@@ -41,6 +42,46 @@ final class Cal {
         a.requestPermissions(new String[]{Manifest.permission.READ_CALENDAR}, REQUEST);
     }
 
+    /** One calendar on the tablet: its id, name and account. */
+    static final class Book {
+        long id;
+        String name, account;
+        int color;
+    }
+
+    static List<Book> calendars(Context c) {
+        List<Book> out = new ArrayList<>();
+        if (!allowed(c)) return out;
+        String[] cols = {CalendarContract.Calendars._ID, CalendarContract.Calendars.CALENDAR_DISPLAY_NAME,
+                CalendarContract.Calendars.ACCOUNT_NAME, CalendarContract.Calendars.CALENDAR_COLOR};
+        try (Cursor cur = c.getContentResolver().query(CalendarContract.Calendars.CONTENT_URI, cols,
+                CalendarContract.Calendars.VISIBLE + "=1", null, CalendarContract.Calendars.ACCOUNT_NAME + " ASC")) {
+            if (cur == null) return out;
+            while (cur.moveToNext()) {
+                Book b = new Book();
+                b.id = cur.getLong(0);
+                b.name = cur.getString(1);
+                b.account = cur.getString(2);
+                b.color = cur.getInt(3);
+                if (b.name == null || b.name.trim().isEmpty()) b.name = b.account != null ? b.account : "Calendar";
+                out.add(b);
+            }
+        } catch (RuntimeException ignored) {}
+        return out;
+    }
+
+    static java.util.Set<String> hidden(Context c) {
+        return new java.util.HashSet<>(Store.prefs(c).getStringSet("calHidden", new java.util.HashSet<>()));
+    }
+
+    static boolean onHome(Context c, long id) { return !hidden(c).contains(String.valueOf(id)); }
+
+    static void setOnHome(Context c, long id, boolean on) {
+        java.util.Set<String> h = hidden(c);
+        if (on) h.remove(String.valueOf(id)); else h.add(String.valueOf(id));
+        Store.prefs(c).edit().putStringSet("calHidden", h).apply();
+    }
+
     static List<Event> today(Context c) {
         List<Event> out = new ArrayList<>();
         if (!allowed(c)) return out;
@@ -51,12 +92,15 @@ final class Cal {
         ContentUris.appendId(b, end);
         String[] cols = {CalendarContract.Instances.EVENT_ID, CalendarContract.Instances.BEGIN,
                 CalendarContract.Instances.END, CalendarContract.Instances.ALL_DAY,
-                CalendarContract.Instances.TITLE, CalendarContract.Instances.DISPLAY_COLOR};
+                CalendarContract.Instances.TITLE, CalendarContract.Instances.DISPLAY_COLOR,
+                CalendarContract.Instances.CALENDAR_ID};
+        java.util.Set<String> skip = hidden(c);
         try (Cursor cur = c.getContentResolver().query(b.build(), cols,
                 CalendarContract.Instances.VISIBLE + "=1", null,
                 CalendarContract.Instances.ALL_DAY + " DESC, " + CalendarContract.Instances.BEGIN + " ASC")) {
             if (cur == null) return out;
             while (cur.moveToNext()) {
+                if (skip.contains(String.valueOf(cur.getLong(6)))) continue;
                 Event e = new Event();
                 e.id = cur.getLong(0);
                 e.begin = cur.getLong(1);

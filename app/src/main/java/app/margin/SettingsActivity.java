@@ -103,9 +103,32 @@ public class SettingsActivity extends Activity {
         ui.add(col, toggle("Day summary", "dayBrief", true,
                 "3–4 sentences under the date, written by your AI from your intention, calendar, tasks and reading. "
                 + (Ai.ready(this) ? "" : "Needs AI to be set up.")), 14);
+        // Schedule: which calendars, and where they come from.
+        ui.add(col, caption("Schedule"), 22);
         ui.add(col, toggle("Show Schedule", "showCalendar", true,
-                "Today's events from the calendars on this tablet. Only your AI sees them, for the day summary and Plan my day."), 4);
-        ui.add(col, valueRow(Apps.roleName(Apps.CALENDAR), Apps.roleLabel(this, Apps.CALENDAR), v -> pickRole(Apps.CALENDAR)), 4);
+                "Today's events on Home. Only your AI sees them, for the day summary and Plan my day."), 6);
+        if (!Cal.allowed(this)) {
+            ui.add(col, valueRow("Calendar access", "Allow",
+                    "Margin reads today's events on the tablet. Without it, Schedule stays empty.",
+                    v -> Cal.ask(this)), 4);
+        } else {
+            List<Cal.Book> books = Cal.calendars(this);
+            if (books.isEmpty()) {
+                ui.add(col, valueRow("No calendar on this tablet yet", "How", "Add one, and its events appear here.",
+                        v -> calendarHelp()), 4);
+            }
+            for (Cal.Book b : books) {
+                boolean on = Cal.onHome(this, b.id);
+                ui.add(col, valueRow(b.name, on ? "Shown" : "Hidden", b.account != null && !b.account.equals(b.name) ? b.account : null, v -> {
+                    Cal.setOnHome(this, b.id, !on);
+                    rebuild();
+                }), 4);
+            }
+        }
+        ui.add(col, valueRow("Where events come from", "Help",
+                "Calendars Android syncs: Google, Outlook, iCloud. Not Boox's own Calendar app.", v -> calendarHelp()), 4);
+        ui.add(col, valueRow("Calendar app", Apps.roleLabel(this, Apps.CALENDAR), "Opens when you tap an event or + Event.",
+                v -> pickRole(Apps.CALENDAR)), 4);
         ui.add(col, caption("Daily goals"), 22);
         ui.add(col, caption("Reading, minutes a day"), 10);
         int[] rg = {15, 30, 45, 60, 90};
@@ -234,9 +257,9 @@ public class SettingsActivity extends Activity {
                     on ? "Lets gestures lock the tablet and open notifications. It reads nothing on your screen."
                        : "Needed to lock the tablet and open notifications. Tap, then switch on Margin gestures.",
                     v -> Gestures.openHelperSettings(this)), 6);
-            if (!on) ui.add(col, valueRow("Switch greyed out?", "App info",
-                    "Open App info → ⋮ → Allow restricted settings, then try the helper again.",
-                    v -> Gestures.openAppInfo(this)), 4);
+            if (!on) ui.add(col, valueRow("Android says it's restricted?", "How",
+                    "Three steps to unblock it, in Settings → Permissions.",
+                    v -> open(this, "permissions")), 4);
         }
         ui.add(col, caption("Fingers"), 14);
         for (String g : Gestures.ALL) {
@@ -246,6 +269,55 @@ public class SettingsActivity extends Activity {
         ui.add(col, caption("Pen"), 18);
         ui.add(col, gestureRow(Gestures.PEN2), 4);
 
+
+        // Permissions: everything Margin can ask Android for, in one place.
+        section(col, "permissions", "Permissions");
+        ui.add(col, helpText("All optional. Each one says what it adds and what you miss without it. Tap to switch it on."), 4);
+        boolean home = isHome();
+        ui.add(col, valueRow("Home app", home ? "On" : "Off",
+                "Margin opens when you press Home. Without it: open Margin like any other app.",
+                v -> { if (!isHome()) askForHome(); else Gestures.openAppInfo(this); }), 10);
+        ui.add(col, valueRow("Calendar", Cal.allowed(this) ? "On" : "Off",
+                "Today's events in Schedule. Without it: Schedule stays empty.",
+                v -> { if (!Cal.allowed(this)) Cal.ask(this); else Gestures.openAppInfo(this); }), 4);
+        ui.add(col, valueRow("Usage access", Usage.allowed(this) ? "On" : "Off",
+                "Minutes read and written today. Without it: Progress shows focus time only.", v -> {
+                    try { startActivity(Usage.settingsIntent(this)); }
+                    catch (Exception e) { startActivity(new Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS)); }
+                }), 4);
+        ui.add(col, valueRow("Do Not Disturb", Focus.dndAllowed(this) ? "On" : "Off",
+                "Silence during a focus session. Without it: focus still works, notifications still arrive.",
+                v -> startActivity(new Intent(Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS))), 4);
+        boolean notes = android.os.Build.VERSION.SDK_INT < 33
+                || checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) == android.content.pm.PackageManager.PERMISSION_GRANTED;
+        ui.add(col, valueRow("Notifications", notes ? "On" : "Off",
+                "A quiet notice when a focus session ends. Without it: no notice.", v -> {
+                    if (!notes && android.os.Build.VERSION.SDK_INT >= 33 && !p.getBoolean("notesAsked", false)) {
+                        p.edit().putBoolean("notesAsked", true).apply();
+                        requestPermissions(new String[]{android.Manifest.permission.POST_NOTIFICATIONS}, 52);
+                    } else {
+                        startActivity(new Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+                                .putExtra(Settings.EXTRA_APP_PACKAGE, getPackageName()));
+                    }
+                }), 4);
+        ui.add(col, valueRow("Margin gestures (accessibility)", Gestures.helperOn(this) ? "On" : "Off",
+                "Lets a gesture lock the tablet or open notifications. Reads nothing on screen. Without it: those two gestures do nothing.",
+                v -> Gestures.openHelperSettings(this)), 4);
+
+        ui.add(col, caption("Android says \"restricted\" or \"denied\"?"), 22);
+        ui.add(col, helpText("Android blocks accessibility for apps installed from a file. You can unblock Margin yourself:\n"
+                + "① Try to switch it on once (Android says it's denied: tap OK).\n"
+                + "② Open App info below → ⋮ (top right) → Allow restricted settings → confirm.\n"
+                + "③ Switch it on again."), 6);
+        ui.add(col, valueRow("Margin's App info", "Open", null, v -> Gestures.openAppInfo(this)), 6);
+        ui.add(col, helpText("No ⋮ on that page? Some tablets hide it. From a computer with USB debugging on, run:\n"
+                + "adb shell appops set app.margin ACCESS_RESTRICTED_SETTINGS allow"), 8);
+        ui.add(col, ui.button("Copy that command", v -> {
+            android.content.ClipboardManager cm = getSystemService(android.content.ClipboardManager.class);
+            if (cm != null) cm.setPrimaryClip(android.content.ClipData.newPlainText("adb",
+                    "adb shell appops set app.margin ACCESS_RESTRICTED_SETTINGS allow"));
+            Toast.makeText(this, "Copied", Toast.LENGTH_SHORT).show();
+        }), 8);
 
         // AI.
         aiSection(col);
@@ -375,7 +447,8 @@ public class SettingsActivity extends Activity {
                 {{"look", "Look", R.drawable.ic_palette, look},
                  {"screen", "Screen & gestures", R.drawable.ic_gesture, (sideNav() ? "Tabs on the side" : "Tabs at the bottom")
                          + " · double-tap: " + Gestures.label(this, Gestures.action(this, Gestures.TAP2)).toLowerCase(java.util.Locale.ROOT)}},
-                {{"ai", "AI", R.drawable.ic_nav_ask, ai}},
+                {{"ai", "AI", R.drawable.ic_nav_ask, ai},
+                 {"permissions", "Permissions", R.drawable.ic_shield, permSub()}},
                 {{"backup", "Your data", R.drawable.ic_box, "Export, back up, restore"},
                  {"about", "About", R.drawable.ic_info, "Margin " + BuildConfig.VERSION_NAME}},
         };
@@ -395,6 +468,15 @@ public class SettingsActivity extends Activity {
             }
             ui.add(col, card, 22);
         }
+    }
+
+    private String permSub() {
+        boolean notes = android.os.Build.VERSION.SDK_INT < 33
+                || checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) == android.content.pm.PackageManager.PERMISSION_GRANTED;
+        boolean[] on = {isHome(), Cal.allowed(this), Usage.allowed(this), Focus.dndAllowed(this), notes, Gestures.helperOn(this)};
+        int n = 0;
+        for (boolean b : on) if (b) n++;
+        return n + " of " + on.length + " on · how to unblock";
     }
 
     private String taskSub() {
@@ -754,6 +836,27 @@ public class SettingsActivity extends Activity {
             case "goals": case "focus": return "today";
             default: return k;
         }
+    }
+
+    /** Where Schedule's events come from, and how to get a calendar onto the tablet. */
+    private void calendarHelp() {
+        ui.dialog().setTitle("Getting your calendar here")
+                .setMessage("Margin shows calendars that Android syncs on this tablet.\n\n"
+                        + "Google Calendar: Android Settings → Accounts → Add account → Google, then switch Calendar sync on.\n\n"
+                        + "Outlook: install Outlook, sign in, then Outlook settings → your account → Sync calendars.\n\n"
+                        + "iCloud or another CalDAV calendar: the free app DAVx5.\n\n"
+                        + "Boox's own Calendar is a notebook: what you write there stays inside it, so Margin can't show it.")
+                .setPositiveButton("Open Accounts", (d, w) -> {
+                    try { startActivity(new Intent(Settings.ACTION_SYNC_SETTINGS)); }
+                    catch (Exception e) { startActivity(new Intent(Settings.ACTION_SETTINGS)); }
+                })
+                .setNegativeButton("Close", null).show();
+    }
+
+    @Override
+    public void onRequestPermissionsResult(int req, String[] perms, int[] res) {
+        super.onRequestPermissionsResult(req, perms, res);
+        rebuild();
     }
 
     private void nameDialog() {

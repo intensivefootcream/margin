@@ -50,7 +50,7 @@ adb shell input keyevent KEYCODE_BACK
 adb shell am start -n app.margin/.MainActivity --es tab home --es open settings --es section home
 shot settingshome
 adb shell input keyevent KEYCODE_BACK
-for sec in today reading writing; do
+for sec in today reading writing permissions; do
   adb shell am start -n app.margin/.MainActivity --es tab home --es open settings --es section $sec
   shot settings$sec
   adb shell input keyevent KEYCODE_BACK

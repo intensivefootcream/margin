@@ -591,7 +591,14 @@ public class MainActivity extends Activity {
                     ui.add(col, eventRow(e, t), shownEv == 0 ? 6 : 0);
                     shownEv++;
                 }
-                if (list.isEmpty()) ui.add(col, muted("Nothing in your calendar today."), 8);
+                if (list.isEmpty() && Cal.calendars(this).isEmpty()) {
+                    // Allowed, but nothing syncs a calendar to this tablet yet (Boox's own Calendar is a notebook).
+                    TextView none = muted("No calendar on this tablet yet. Tap to see how to add yours.");
+                    none.setPadding(0, ui.dp(6), 0, ui.dp(6));
+                    ui.press(none);
+                    none.setOnClickListener(v -> SettingsActivity.open(this, "today"));
+                    ui.add(col, none, 4);
+                } else if (list.isEmpty()) ui.add(col, muted("Nothing in your calendar today."), 8);
                 else if (list.size() > shownEv) {
                     ui.add(col, ui.link((list.size() - shownEv) + " more in Calendar", v -> Apps.openRole(this, Apps.CALENDAR)), 0);
                 }

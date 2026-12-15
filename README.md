@@ -79,6 +79,9 @@ To go back to the Boox launcher at any time: **Settings → Apps → Default app
 
 ## Permissions and privacy
 
+All of them are optional, and **Settings → Permissions** shows each one with what it adds, what you miss without it, and a button to switch it on.
+
+
 | Permission | Why | Required? |
 |---|---|---|
 | Internet | Only to reach the AI provider you set up, and Notion, Google Tasks or Microsoft To Do if you connect them | Optional (nothing connected, no network) |
@@ -138,9 +141,14 @@ To go back to the Boox launcher at any time: **Settings → Apps → Default app
 
 ## Troubleshooting
 
+<details><summary>The Schedule is empty, or my calendar is missing</summary>
+
+Margin shows calendars that Android syncs on the tablet: Google (Android Settings → Accounts → Google → Calendar sync on), Outlook (Outlook app → Sync calendars) or iCloud and other CalDAV calendars (the free app DAVx⁵). Boox's own Calendar is a notebook: what you write there stays inside it. Choose which calendars appear on Home in **Settings → Today → Schedule**.
+</details>
+
 <details><summary>Double-tap doesn't lock the tablet</summary>
 
-Android lets only an accessibility helper lock the screen. Open **Settings → Screen & gestures → Margin gestures helper** and switch **Margin gestures** on. If the switch is greyed out ("restricted setting"), open **App info** for Margin → **⋮** → **Allow restricted settings**, then switch it on again. Double-tap only counts on empty space, never on a button or a list.
+Android lets only an accessibility helper lock the screen. **Settings → Permissions** lists every permission, with the steps to unblock one Android calls restricted. Or open **Settings → Screen & gestures → Margin gestures helper** and switch **Margin gestures** on. If the switch is greyed out ("restricted setting"), open **App info** for Margin → **⋮** → **Allow restricted settings**, then switch it on again. Double-tap only counts on empty space, never on a button or a list.
 </details>
 
 <details><summary>The pen button does nothing</summary>

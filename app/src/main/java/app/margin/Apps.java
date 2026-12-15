@@ -68,8 +68,10 @@ final class Apps {
             // Only Boox's own apps are picked automatically; choose any other app in settings.
             case NOTES: return new String[]{"com.onyx.android.note", "com.onyx.note"};
             case LIBRARY: return new String[]{"com.onyx.android.library", "com.onyx.library"};
-            case CALENDAR: return new String[]{"com.onyx.calendar", "com.onyx.android.calendar",
-                    "org.fossify.calendar", "com.google.android.calendar", "com.android.calendar"};
+            // A calendar that keeps events in Android's calendar store first; Boox's is a notebook.
+            case CALENDAR: return new String[]{"com.google.android.calendar", "com.microsoft.office.outlook",
+                    "org.fossify.calendar", "ws.xsoh.etar", "com.android.calendar",
+                    "com.onyx.calendar", "com.onyx.android.calendar"};
             case BROWSER: return new String[]{"com.onyx.neobrowser", "com.onyx.android.browser",
                     "org.mozilla.firefox", "com.android.chrome", "com.brave.browser"};
             default: return new String[]{"com.onyx.dict", "com.onyx.android.dict",
