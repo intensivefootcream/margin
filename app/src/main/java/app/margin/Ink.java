@@ -41,14 +41,21 @@ final class Ink {
         Store.prefs(c).edit().putBoolean("handInput", on).apply();
     }
 
-    static List<float[]> parse(String s) {
+    static List<float[]> parse(String s) { return parse(s, null); }
+
+    /** Strokes, and (when styles isn't null) each stroke's pen style from Pens. */
+    static List<float[]> parse(String s, List<Integer> styles) {
         List<float[]> out = new ArrayList<>();
         if (!has(s)) return out;
         for (String stroke : s.split(";")) {
             String[] pts = stroke.trim().split(" ");
             float[] f = new float[pts.length * 2];
-            int n = 0;
+            int n = 0, style = 0;
             for (String p : pts) {
+                if (p.startsWith("@")) {
+                    try { style = Integer.parseInt(p.substring(1)); } catch (NumberFormatException ignored) {}
+                    continue;
+                }
                 int comma = p.indexOf(',');
                 if (comma <= 0) continue;
                 try {
@@ -62,10 +69,14 @@ final class Ink {
                 float[] g = new float[n];
                 System.arraycopy(f, 0, g, 0, n);
                 out.add(g);
+                if (styles != null) styles.add(style);
             }
         }
         return out;
     }
+
+    /** The style token written in front of a stroke's points ("" for the plain pen). */
+    static String styleToken(int style) { return style == 0 ? "" : "@" + style + " "; }
 
     private static RectF bounds(List<float[]> strokes) {
         RectF r = null;
@@ -136,8 +147,10 @@ final class Ink {
     static final class Show extends View {
         private final Ui ui;
         private List<float[]> strokes = new ArrayList<>();
+        private final List<Integer> styles = new ArrayList<>();
         private RectF box = new RectF();
         private final Paint pen;
+        private int color;
         private boolean struck;
 
         Show(Context c, Ui ui) {
@@ -147,8 +160,10 @@ final class Ink {
         }
 
         void set(String ink, int color, boolean struck) {
-            strokes = parse(ink);
+            styles.clear();
+            strokes = parse(ink, styles);
             box = bounds(strokes);
+            this.color = color;
             pen.setColor(color);
             this.struck = struck;
             invalidate();
@@ -169,7 +184,13 @@ final class Ink {
             c.translate(-box.left, -box.top);
             float keep = pen.getStrokeWidth();
             pen.setStrokeWidth(keep / s);
-            for (float[] st : strokes) c.drawPath(path(st), pen);
+            for (int i = 0; i < strokes.size(); i++) {
+                int st = styles.get(i);
+                // A struck-through (done) task is all one quiet colour; otherwise each stroke keeps its own.
+                pen.setColor(struck || Pens.color(st) == 0 ? color : Pens.colorValue(ui, Pens.color(st)));
+                c.drawPath(path(strokes.get(i)), pen);
+            }
+            pen.setColor(color);
             if (struck) {
                 float y = box.centerY();
                 c.drawLine(box.left - 2, y, box.right + 2, y, pen);
@@ -186,8 +207,10 @@ final class Ink {
     static final class Pad extends View {
         private final Ui ui;
         private final List<float[]> strokes = new ArrayList<>(); // in px
+        private final List<Integer> styles = new ArrayList<>();
         private final List<Float> cur = new ArrayList<>();
         private final Paint pen, rule;
+        private int style;
         private Path live;
         private boolean penSeen = penPresent();
 
@@ -199,8 +222,9 @@ final class Ink {
             rule.setColor(ui.muted);
             rule.setStrokeWidth(Math.max(1, ui.dp(0.7f)));
             setBackground(ui.box(ui.line, 1, ui.bg, 10));
+            style = Pens.pen(c) & 0xFF;
             float d = ui.dp(1);
-            for (float[] s : parse(existing)) {
+            for (float[] s : parse(existing, styles)) {
                 float[] px = new float[s.length];
                 for (int i = 0; i < s.length; i++) px[i] = s[i] * d + ui.dp(i % 2 == 0 ? 14 : 8);
                 strokes.add(px);
@@ -211,6 +235,7 @@ final class Ink {
 
         void clear() {
             strokes.clear();
+            styles.clear();
             live = null;
             invalidate();
         }
@@ -221,8 +246,10 @@ final class Ink {
             RectF b = bounds(strokes);
             float d = ui.dp(1);
             StringBuilder sb = new StringBuilder();
-            for (float[] s : strokes) {
+            for (int k = 0; k < strokes.size(); k++) {
+                float[] s = strokes.get(k);
                 if (sb.length() > 0) sb.append(';');
+                sb.append(styleToken(styles.get(k)));
                 int lx = Integer.MIN_VALUE, ly = Integer.MIN_VALUE;
                 boolean first = true;
                 for (int i = 0; i + 1 < s.length; i += 2) {
@@ -243,7 +270,11 @@ final class Ink {
             // One faint baseline, like a line in a notebook.
             float y = getHeight() * 0.74f;
             c.drawLine(ui.dp(14), y, getWidth() - ui.dp(14), y, rule);
-            for (float[] s : strokes) c.drawPath(path(s), pen);
+            for (int i = 0; i < strokes.size(); i++) {
+                pen.setColor(Pens.colorValue(ui, Pens.color(styles.get(i))));
+                c.drawPath(path(strokes.get(i)), pen);
+            }
+            pen.setColor(Pens.colorValue(ui, Pens.color(style)));
             if (live != null) c.drawPath(live, pen);
         }
 
@@ -262,25 +293,37 @@ final class Ink {
             switch (e.getActionMasked()) {
                 case MotionEvent.ACTION_DOWN:
                     if (getParent() != null) getParent().requestDisallowInterceptTouchEvent(true);
+                    if (isPen) requestUnbufferedDispatch(e);
+                    style = Pens.pen(getContext()) & 0xFF;
                     cur.clear();
                     add(e.getX(), e.getY());
                     live = new Path();
                     live.moveTo(e.getX(), e.getY());
-                    invalidate();
+                    dirty(e.getX(), e.getY(), e.getX(), e.getY());
                     return true;
-                case MotionEvent.ACTION_MOVE:
-                    for (int h = 0; h < e.getHistorySize(); h++) add(e.getHistoricalX(h), e.getHistoricalY(h));
+                case MotionEvent.ACTION_MOVE: {
+                    int n = cur.size();
+                    float x0 = n >= 2 ? cur.get(n - 2) : e.getX(), y0 = n >= 2 ? cur.get(n - 1) : e.getY();
+                    float l = Math.min(x0, e.getX()), t = Math.min(y0, e.getY()), r = Math.max(x0, e.getX()), b = Math.max(y0, e.getY());
+                    for (int h = 0; h < e.getHistorySize(); h++) {
+                        float hx = e.getHistoricalX(h), hy = e.getHistoricalY(h);
+                        add(hx, hy);
+                        l = Math.min(l, hx); t = Math.min(t, hy); r = Math.max(r, hx); b = Math.max(b, hy);
+                    }
                     add(e.getX(), e.getY());
-                    invalidate();
+                    // Only the new bit of ink is redrawn, so e-ink doesn't flash the whole pad.
+                    dirty(l, t, r, b);
                     return true;
+                }
                 case MotionEvent.ACTION_UP:
                     add(e.getX(), e.getY());
                     float[] s = new float[cur.size()];
                     for (int i = 0; i < s.length; i++) s[i] = cur.get(i);
                     strokes.add(s);
+                    styles.add(style);
                     cur.clear();
                     live = null;
-                    invalidate();
+                    dirty(s);
                     return true;
                 case MotionEvent.ACTION_CANCEL:
                     cur.clear();
@@ -299,6 +342,17 @@ final class Ink {
             if (live != null) live.lineTo(x, y);
         }
 
+        private void dirty(float l, float t, float r, float b) {
+            int pad = ui.dp(8);
+            invalidate((int) l - pad, (int) t - pad, (int) r + pad, (int) b + pad);
+        }
+
+        private void dirty(float[] s) {
+            RectF b = new RectF(s[0], s[1], s[0], s[1]);
+            for (int i = 0; i + 1 < s.length; i += 2) b.union(s[i], s[i + 1]);
+            dirty(b.left, b.top, b.right, b.bottom);
+        }
+
         private void erase(float x, float y) {
             float r = ui.dp(10);
             for (int i = strokes.size() - 1; i >= 0; i--) {
@@ -306,7 +360,8 @@ final class Ink {
                 for (int j = 0; j + 1 < s.length; j += 2) {
                     if (Math.abs(s[j] - x) < r && Math.abs(s[j + 1] - y) < r) {
                         strokes.remove(i);
-                        invalidate();
+                        styles.remove(i);
+                        dirty(s);
                         break;
                     }
                 }

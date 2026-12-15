@@ -26,7 +26,8 @@ public class PenJournalActivity extends Activity {
     private String template;
     private PenJournal.Page view;
     private TextView counter;
-    private android.widget.ImageView toolIcon;
+    private android.view.View penBtn, markerBtn, eraserBtn, undoBtn, redoBtn;
+    private android.widget.PopupWindow popup;
     private boolean dirty;
 
     static void open(Activity a, long id) {
@@ -55,19 +56,34 @@ public class PenJournalActivity extends Activity {
         bar.setPadding(0, ui.dp(8), 0, ui.dp(8));
         bar.addView(ui.link("‹ Done", v -> finish()), Ui.wrap());
         bar.addView(new android.widget.Space(this), Ui.weight(1));
-        android.view.View tool = ui.iconButton(R.drawable.ic_eraser, "Eraser", v -> toggleTool());
-        toolIcon = (android.widget.ImageView) ((android.widget.FrameLayout) tool).getChildAt(0);
-        bar.addView(tool, ui.margins(new LinearLayout.LayoutParams(ui.dp(44), ui.dp(44)), 0, 0, 10, 0));
-        bar.addView(ui.iconButton(R.drawable.ic_undo, "Undo", v -> view.undo()),
-                ui.margins(new LinearLayout.LayoutParams(ui.dp(44), ui.dp(44)), 0, 0, 10, 0));
-        if (Ai.ready(this)) bar.addView(ui.link("To text", v -> toText()), ui.margins(Ui.wrap(), 0, 0, 10, 0));
+        // The pen box: pen (tap again for colour and size), highlighter, eraser, undo, redo.
+        penBtn = ui.iconButton(R.drawable.ic_nav_write, "Pen", v -> {
+            if (view.tool() == PenJournal.Page.PEN) penMenu(v); else useTool(PenJournal.Page.PEN);
+        });
+        markerBtn = ui.iconButton(R.drawable.ic_marker, "Highlighter", v -> useTool(PenJournal.Page.MARKER));
+        eraserBtn = ui.iconButton(R.drawable.ic_eraser, "Eraser", v -> useTool(PenJournal.Page.ERASER));
+        undoBtn = ui.iconButton(R.drawable.ic_undo, "Undo", v -> { view.undo(); tools(); });
+        redoBtn = ui.iconButton(R.drawable.ic_undo, "Redo", v -> { view.redo(); tools(); });
+        ((android.widget.FrameLayout) redoBtn).getChildAt(0).setScaleX(-1);
+        LinearLayout box = ui.row();
+        box.setGravity(Gravity.CENTER_VERTICAL);
+        for (android.view.View t : new android.view.View[]{penBtn, markerBtn, eraserBtn})
+            box.addView(t, ui.margins(new LinearLayout.LayoutParams(ui.dp(44), ui.dp(44)), 0, 0, 6, 0));
+        android.view.View gap = new android.view.View(this);
+        gap.setBackgroundColor(ui.line);
+        box.addView(gap, ui.margins(new LinearLayout.LayoutParams(Math.max(1, ui.dp(1)), ui.dp(26)), 4, 0, 10, 0));
+        box.addView(undoBtn, ui.margins(new LinearLayout.LayoutParams(ui.dp(44), ui.dp(44)), 0, 0, 6, 0));
+        box.addView(redoBtn, ui.margins(new LinearLayout.LayoutParams(ui.dp(44), ui.dp(44)), 0, 0, 10, 0));
+        bar.addView(box, Ui.wrap());
+        boolean roomy = getResources().getConfiguration().screenWidthDp >= 600;
+        if (Ai.ready(this) && roomy) bar.addView(ui.link("To text", v -> toText()), ui.margins(Ui.wrap(), 0, 0, 10, 0));
         bar.addView(ui.link("More", v -> more()), Ui.wrap());
         col.addView(bar, Ui.fill());
 
         view = new PenJournal.Page(this, ui);
         view.setBackground(ui.box(ui.line, 1f, ui.bg, 10));
         view.setListener(new PenJournal.Page.Listener() {
-            @Override public void changed() { dirty = true; }
+            @Override public void changed() { dirty = true; if (undoBtn != null) tools(); }
             @Override public void swipe(int dir) { turn(dir); }
         });
         col.addView(view, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
@@ -85,12 +101,14 @@ public class PenJournalActivity extends Activity {
 
         setContentView(ui.page(col, 900));
         show();
+        tools();
     }
 
     private void show() {
         String date = page == 0 ? Store.longDate(note.optLong("created", System.currentTimeMillis())) : "";
         if (page == 0 && !note.optString("title").isEmpty()) date = note.optString("title");
         view.set(template, page, date, pages.get(page));
+        if (undoBtn != null) tools();
         counter.setText("Page " + (page + 1) + " of " + pages.size() + " · " + PenJournal.name(template));
     }
 
@@ -136,16 +154,98 @@ public class PenJournalActivity extends Activity {
         show();
     }
 
-    private void toggleTool() {
-        boolean e = !view.erasing();
-        view.setErasing(e);
-        toolIcon.setImageResource(e ? R.drawable.ic_nav_write : R.drawable.ic_eraser);
-        Toast.makeText(this, e ? "Eraser: touch strokes to remove them" : "Pen", Toast.LENGTH_SHORT).show();
+    private void useTool(int t) {
+        view.setTool(t);
+        tools();
+    }
+
+    /** Shows which tool is in hand, the pen's colour, and whether undo and redo can do anything. */
+    private void tools() {
+        int t = view.tool();
+        int pen = Pens.pen(this);
+        mark(penBtn, t == PenJournal.Page.PEN, Pens.colorValue(ui, Pens.color(pen)));
+        mark(markerBtn, t == PenJournal.Page.MARKER, ui.fg);
+        mark(eraserBtn, t == PenJournal.Page.ERASER, ui.fg);
+        undoBtn.setAlpha(view.canUndo() ? 1f : 0.35f);
+        redoBtn.setAlpha(view.canRedo() ? 1f : 0.35f);
+    }
+
+    private void mark(android.view.View b, boolean on, int tint) {
+        b.setBackground(on ? ui.box(ui.fg, 1.5f, ui.soft, 22) : ui.box(ui.line, 1f, ui.bg, 22));
+        android.widget.ImageView i = (android.widget.ImageView) ((android.widget.FrameLayout) b).getChildAt(0);
+        i.setImageTintList(android.content.res.ColorStateList.valueOf(tint));
+    }
+
+    /** Colour and size, under the pen button. */
+    private void penMenu(android.view.View anchor) {
+        if (popup != null && popup.isShowing()) { popup.dismiss(); return; }
+        LinearLayout panel = ui.col();
+        panel.setPadding(ui.dp(16), ui.dp(12), ui.dp(16), ui.dp(14));
+        panel.setBackground(ui.box(ui.fg, 1.2f, ui.bg, 14));
+        panel.addView(ui.label("Colour"));
+        LinearLayout colours = ui.row();
+        colours.setGravity(Gravity.CENTER_VERTICAL);
+        LinearLayout sizes = ui.row();
+        sizes.setGravity(Gravity.CENTER_VERTICAL);
+        Runnable[] fill = new Runnable[1];
+        fill[0] = () -> {
+            int pen = Pens.pen(this);
+            colours.removeAllViews();
+            for (int i = 0; i < Pens.COLOR_NAMES.length; i++) {
+                final int ci = i;
+                colours.addView(swatch(Pens.colorValue(ui, i), 26, Pens.color(pen) == i, Pens.COLOR_NAMES[i], v -> {
+                    Pens.setPen(this, Pens.make(ci, Pens.size(Pens.pen(this)), false));
+                    fill[0].run();
+                    tools();
+                }), ui.margins(new LinearLayout.LayoutParams(ui.dp(44), ui.dp(44)), 0, 0, 4, 0));
+            }
+            sizes.removeAllViews();
+            for (int k : Pens.SIZE_ORDER) {
+                final int si = k;
+                int d = k == 1 ? 8 : k == 0 ? 13 : 20;
+                sizes.addView(swatch(Pens.colorValue(ui, Pens.color(pen)), d, Pens.size(pen) == k, Pens.SIZE_NAMES[k], v -> {
+                    Pens.setPen(this, Pens.make(Pens.color(Pens.pen(this)), si, false));
+                    fill[0].run();
+                }), ui.margins(new LinearLayout.LayoutParams(ui.dp(44), ui.dp(44)), 0, 0, 4, 0));
+            }
+        };
+        fill[0].run();
+        panel.addView(colours, ui.margins(Ui.wrap(), 0, 6, 0, 0));
+        panel.addView(ui.label("Size"), ui.margins(Ui.wrap(), 0, 10, 0, 0));
+        panel.addView(sizes, ui.margins(Ui.wrap(), 0, 6, 0, 0));
+        popup = new android.widget.PopupWindow(panel, ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, true);
+        popup.setOutsideTouchable(true);
+        popup.setElevation(0);
+        popup.showAsDropDown(anchor, 0, ui.dp(6));
+    }
+
+    /** A round swatch; the chosen one has a ring around it. */
+    private android.view.View swatch(int color, int dotDp, boolean on, String name, android.view.View.OnClickListener l) {
+        android.widget.FrameLayout f = new android.widget.FrameLayout(this);
+        android.graphics.drawable.GradientDrawable ring = new android.graphics.drawable.GradientDrawable();
+        ring.setShape(android.graphics.drawable.GradientDrawable.OVAL);
+        ring.setColor(0);
+        if (on) ring.setStroke(Math.max(2, ui.dp(2)), ui.fg);
+        f.setBackground(ring);
+        android.view.View dot = new android.view.View(this);
+        android.graphics.drawable.GradientDrawable g = new android.graphics.drawable.GradientDrawable();
+        g.setShape(android.graphics.drawable.GradientDrawable.OVAL);
+        g.setColor(color);
+        dot.setBackground(g);
+        f.addView(dot, new android.widget.FrameLayout.LayoutParams(ui.dp(dotDp), ui.dp(dotDp), Gravity.CENTER));
+        f.setContentDescription(name);
+        f.setClickable(true);
+        f.setOnClickListener(l);
+        return f;
     }
 
     private void more() {
-        String[] items = {"Template: " + PenJournal.name(template), "Clear this page", "Delete this page", "Type instead"};
+        boolean textHere = Ai.ready(this) && getResources().getConfiguration().screenWidthDp < 600;
+        String[] items = textHere
+                ? new String[]{"Template: " + PenJournal.name(template), "Clear this page", "Delete this page", "Type instead", "Turn into text"}
+                : new String[]{"Template: " + PenJournal.name(template), "Clear this page", "Delete this page", "Type instead"};
         ui.dialog().setItems(items, (d, w) -> {
+            if (w == 4) { toText(); return; }
             switch (w) {
                 case 0: pickTemplate(); break;
                 case 1:

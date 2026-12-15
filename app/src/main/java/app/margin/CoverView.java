@@ -33,7 +33,7 @@ final class CoverView extends View {
         cover = null;
         invalidate();
         final String want = uri;
-        Covers.load(getContext(), uri, ext, b -> {
+        Covers.load(getContext(), uri, ext, title, b -> {
             if (want.equals(this.uri)) {
                 cover = b;
                 invalidate();

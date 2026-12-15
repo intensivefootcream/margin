@@ -112,18 +112,26 @@ final class PenJournal {
     static final class Page extends View {
         interface Listener { void changed(); void swipe(int dir); }
 
+        static final int PEN = 0, MARKER = 1, ERASER = 2;
+
         private final Ui ui;
         private final List<float[]> strokes = new ArrayList<>(); // page units
-        private final List<Object[]> undo = new ArrayList<>();   // {"add"|"del", index, stroke}
+        private final List<Integer> styles = new ArrayList<>();  // Pens style per stroke
+        private final List<Object[]> undo = new ArrayList<>();   // {"add"|"del", index, stroke, style}
+        private final List<Object[]> redo = new ArrayList<>();
         private final List<Float> cur = new ArrayList<>();
         private final Paint pen, faint, dot;
         private final TextPaint prompt, head;
         private String template = "lined";
         private int pageIndex;
         private String date = "";
-        private boolean erasing, penSeen = Ink.penPresent();
+        private int tool = PEN, curStyle;
+        private boolean penSeen = Ink.penPresent();
         private float downX, downY;
         private Listener listener;
+        /** The page and its finished strokes, drawn once; the pen only adds the stroke in progress on top. */
+        private Bitmap cache;
+        private boolean cacheOk;
 
         Page(Context c, Ui ui) {
             super(c);
@@ -150,37 +158,64 @@ final class PenJournal {
             this.pageIndex = page;
             this.date = date;
             strokes.clear();
+            styles.clear();
             undo.clear();
-            for (float[] s : Ink.parse(ink)) strokes.add(s);
+            redo.clear();
+            strokes.addAll(Ink.parse(ink, styles));
+            cacheOk = false;
             invalidate();
         }
 
-        void setErasing(boolean on) { erasing = on; }
-        boolean erasing() { return erasing; }
+        void setTool(int t) { tool = t; }
+        int tool() { return tool; }
         boolean isEmpty() { return strokes.isEmpty(); }
+        boolean canUndo() { return !undo.isEmpty(); }
+        boolean canRedo() { return !redo.isEmpty(); }
 
         void clear() {
-            for (int i = strokes.size() - 1; i >= 0; i--) undo.add(new Object[]{"del", i, strokes.get(i)});
+            for (int i = strokes.size() - 1; i >= 0; i--) undo.add(new Object[]{"del", i, strokes.get(i), styles.get(i)});
             strokes.clear();
-            invalidate();
-            if (listener != null) listener.changed();
+            styles.clear();
+            redo.clear();
+            changedAll();
         }
 
-        boolean undo() {
-            if (undo.isEmpty()) return false;
-            Object[] u = undo.remove(undo.size() - 1);
-            if ("add".equals(u[0])) strokes.remove((int) (Integer) u[1]);
-            else strokes.add(Math.min(strokes.size(), (Integer) u[1]), (float[]) u[2]);
-            invalidate();
+        boolean undo() { return step(undo, redo); }
+        boolean redo() { return step(redo, undo); }
+
+        /** Takes one change off from, reverses it, and records it on to. */
+        private boolean step(List<Object[]> from, List<Object[]> to) {
+            if (from.isEmpty()) return false;
+            Object[] u = from.remove(from.size() - 1);
+            int i = (Integer) u[1];
+            if ("add".equals(u[0])) {
+                if (i < strokes.size()) { strokes.remove(i); styles.remove(i); }
+                to.add(new Object[]{"del", i, u[2], u[3]});
+            } else {
+                i = Math.min(strokes.size(), i);
+                strokes.add(i, (float[]) u[2]);
+                styles.add(i, (Integer) u[3]);
+                to.add(new Object[]{"add", i, u[2], u[3]});
+            }
+            cacheOk = false;
+            dirty((float[]) u[2], (Integer) u[3]);
             if (listener != null) listener.changed();
             return true;
         }
 
-        /** Strokes as "x,y x,y;…" in page units. */
+        private void changedAll() {
+            cacheOk = false;
+            invalidate();
+            if (listener != null) listener.changed();
+        }
+
+        /** Strokes as "@style x,y x,y;…" in page units. */
         String encode() {
             StringBuilder sb = new StringBuilder();
-            for (float[] s : strokes) {
+            for (int k = 0; k < strokes.size(); k++) {
+                float[] s = strokes.get(k);
                 if (sb.length() > 0) sb.append(';');
+                sb.append(Ink.styleToken(styles.get(k)));
                 for (int i = 0; i + 1 < s.length; i += 2) {
                     if (i > 0) sb.append(' ');
                     sb.append(Math.round(s[i])).append(',').append(Math.round(s[i + 1]));
@@ -192,12 +227,46 @@ final class PenJournal {
         private float unit() { return getWidth() / 1000f; }
 
         @Override
+        protected void onSizeChanged(int w, int h, int ow, int oh) {
+            super.onSizeChanged(w, h, ow, oh);
+            cache = null;
+            cacheOk = false;
+        }
+
+        @Override
         protected void onDraw(Canvas c) {
-            drawPage(c, getWidth(), getHeight(), true);
+            int w = getWidth(), h = getHeight();
+            if (w <= 0 || h <= 0) return;
+            if (cache == null) {
+                try { cache = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888); }
+                catch (OutOfMemoryError e) { cache = null; }
+            }
+            if (cache == null) { drawPage(c, w, h, true); return; }
+            if (!cacheOk) {
+                cache.eraseColor(0);
+                drawPage(new Canvas(cache), w, h, false);
+                cacheOk = true;
+            }
+            c.drawBitmap(cache, 0, 0, null);
+            if (cur.size() >= 2) {
+                float u = unit();
+                c.save();
+                c.scale(u, u);
+                float[] s = new float[cur.size()];
+                for (int i = 0; i < s.length; i++) s[i] = cur.get(i);
+                stroke(c, s, curStyle);
+                c.restore();
+            }
+        }
+
+        private void stroke(Canvas c, float[] s, int style) {
+            Pens.apply(ui, pen, style);
+            pen.setStrokeWidth(Pens.width(style));
+            c.drawPath(Ink.pathOf(s), pen);
         }
 
         /** Draws the template and the writing at any size (also for the AI). */
-        void drawPage(Canvas c, int w, int h, boolean live) {
+        void drawPage(Canvas c, int w, int h, boolean withCurrent) {
             float u = w / 1000f;
             float gap = 50 * u, left = 60 * u, right = w - 50 * u;
             float y = 70 * u;
@@ -213,35 +282,33 @@ final class PenJournal {
                 c.drawRect(left, y, right, y + Math.max(1, 2 * u), d);
                 y += 30 * u;
             }
-            {
-                for (Object[] b : blocksFor(template, pageIndex)) {
-                    String text = (String) b[0];
-                    int lines = (Integer) b[1];
-                    boolean isHead = (Boolean) b[2];
-                    if (isHead) {
-                        y += 22 * u;
-                        c.drawText(text.toUpperCase(Locale.ROOT), left, y + 19 * u, head);
-                        y += 34 * u;
-                        continue;
-                    }
-                    StaticLayout l = StaticLayout.Builder.obtain(text, 0, text.length(), prompt, (int) (right - left))
-                            .setAlignment(Layout.Alignment.ALIGN_NORMAL).build();
-                    c.save();
-                    c.translate(left, y + 8 * u);
-                    l.draw(c);
-                    c.restore();
-                    y += l.getHeight() + 14 * u;
-                    for (int i = 0; i < lines; i++) {
-                        y += gap;
-                        if (lines > 1) {
-                            prompt.setTextSize(19 * u);
-                            c.drawText((i + 1) + ".", left - 2 * u, y - 10 * u, prompt);
-                            prompt.setTextSize(25 * u);
-                        }
-                        c.drawRect(left + (lines > 1 ? 30 * u : 0), y, right, y + Math.max(1, 1.2f * u), faint);
-                    }
-                    y += 30 * u;
+            for (Object[] b : blocksFor(template, pageIndex)) {
+                String text = (String) b[0];
+                int lines = (Integer) b[1];
+                boolean isHead = (Boolean) b[2];
+                if (isHead) {
+                    y += 22 * u;
+                    c.drawText(text.toUpperCase(Locale.ROOT), left, y + 19 * u, head);
+                    y += 34 * u;
+                    continue;
                 }
+                StaticLayout l = StaticLayout.Builder.obtain(text, 0, text.length(), prompt, (int) (right - left))
+                        .setAlignment(Layout.Alignment.ALIGN_NORMAL).build();
+                c.save();
+                c.translate(left, y + 8 * u);
+                l.draw(c);
+                c.restore();
+                y += l.getHeight() + 14 * u;
+                for (int i = 0; i < lines; i++) {
+                    y += gap;
+                    if (lines > 1) {
+                        prompt.setTextSize(19 * u);
+                        c.drawText((i + 1) + ".", left - 2 * u, y - 10 * u, prompt);
+                        prompt.setTextSize(25 * u);
+                    }
+                    c.drawRect(left + (lines > 1 ? 30 * u : 0), y, right, y + Math.max(1, 1.2f * u), faint);
+                }
+                y += 30 * u;
             }
             // The rest of the page: lines or dots.
             if (dotted(template, pageIndex)) {
@@ -255,18 +322,20 @@ final class PenJournal {
                     c.drawRect(left, yy, right, yy + Math.max(1, 1.2f * u), faint);
                 }
             }
-            // Writing.
+            // Writing: highlighter first, so ink stays crisp on top of it.
             c.save();
             c.scale(u, u);
-            float keep = pen.getStrokeWidth();
-            pen.setStrokeWidth(live ? keep / u : 2.6f);
-            for (float[] s : strokes) c.drawPath(Ink.pathOf(s), pen);
-            if (live && cur.size() >= 2) {
+            for (int pass = 0; pass < 2; pass++) {
+                for (int i = 0; i < strokes.size(); i++) {
+                    int st = styles.get(i);
+                    if (Pens.marker(st) == (pass == 0)) stroke(c, strokes.get(i), st);
+                }
+            }
+            if (withCurrent && cur.size() >= 2) {
                 float[] s = new float[cur.size()];
                 for (int i = 0; i < s.length; i++) s[i] = cur.get(i);
-                c.drawPath(Ink.pathOf(s), pen);
+                stroke(c, s, curStyle);
             }
-            pen.setStrokeWidth(keep);
             c.restore();
         }
 
@@ -280,11 +349,27 @@ final class PenJournal {
             return bm;
         }
 
+        /** Redraws just the area a stroke covers: e-ink then refreshes only that patch. */
+        private void dirty(float[] s, int style) {
+            float u = unit();
+            float minX = s[0], maxX = s[0], minY = s[1], maxY = s[1];
+            for (int i = 0; i + 1 < s.length; i += 2) {
+                minX = Math.min(minX, s[i]); maxX = Math.max(maxX, s[i]);
+                minY = Math.min(minY, s[i + 1]); maxY = Math.max(maxY, s[i + 1]);
+            }
+            dirtyPx(minX * u, minY * u, maxX * u, maxY * u, Pens.width(style) * u);
+        }
+
+        private void dirtyPx(float l, float t, float r, float b, float width) {
+            int pad = (int) (width / 2) + ui.dp(4);
+            invalidate((int) l - pad, (int) t - pad, (int) r + pad, (int) b + pad);
+        }
+
         @SuppressLint("ClickableViewAccessibility")
         @Override
         public boolean onTouchEvent(MotionEvent e) {
-            int tool = e.getToolType(0);
-            boolean isPen = tool == MotionEvent.TOOL_TYPE_STYLUS || tool == MotionEvent.TOOL_TYPE_ERASER;
+            int toolType = e.getToolType(0);
+            boolean isPen = toolType == MotionEvent.TOOL_TYPE_STYLUS || toolType == MotionEvent.TOOL_TYPE_ERASER;
             if (isPen) penSeen = true;
             float u = unit();
             if (u <= 0) return false;
@@ -297,22 +382,25 @@ final class PenJournal {
                 }
                 return true;
             }
-            boolean rub = erasing || tool == MotionEvent.TOOL_TYPE_ERASER
+            if (e.getActionMasked() == MotionEvent.ACTION_DOWN) {
+                if (getParent() != null) getParent().requestDisallowInterceptTouchEvent(true);
+                if (isPen) requestUnbufferedDispatch(e);
+            }
+            boolean rub = tool == ERASER || toolType == MotionEvent.TOOL_TYPE_ERASER
                     || (e.getButtonState() & MotionEvent.BUTTON_STYLUS_PRIMARY) != 0;
             float x = e.getX() / u, y = e.getY() / u;
             if (rub) {
-                if (e.getActionMasked() == MotionEvent.ACTION_DOWN && getParent() != null) getParent().requestDisallowInterceptTouchEvent(true);
-                erase(x, y);
                 for (int h = 0; h < e.getHistorySize(); h++) erase(e.getHistoricalX(h) / u, e.getHistoricalY(h) / u);
+                erase(x, y);
                 return true;
             }
             switch (e.getActionMasked()) {
                 case MotionEvent.ACTION_DOWN:
-                    if (getParent() != null) getParent().requestDisallowInterceptTouchEvent(true);
+                    curStyle = tool == MARKER ? Pens.make(0, 0, true) : Pens.pen(getContext());
                     cur.clear();
                     add(x, y);
                     return true;
-                case MotionEvent.ACTION_MOVE:
+                case MotionEvent.ACTION_MOVE: {
                     float minX = x, maxX = x, minY = y, maxY = y;
                     if (!cur.isEmpty()) {
                         minX = Math.min(minX, cur.get(cur.size() - 2)); maxX = Math.max(maxX, cur.get(cur.size() - 2));
@@ -326,22 +414,36 @@ final class PenJournal {
                     }
                     add(x, y);
                     // Redraw only around the new ink: kinder to e-ink.
-                    int pad = ui.dp(6);
-                    invalidate(new Rect((int) (minX * u) - pad, (int) (minY * u) - pad, (int) (maxX * u) + pad, (int) (maxY * u) + pad));
+                    dirtyPx(minX * u, minY * u, maxX * u, maxY * u, Pens.width(curStyle) * u);
                     return true;
-                case MotionEvent.ACTION_UP:
+                }
+                case MotionEvent.ACTION_UP: {
                     add(x, y);
                     float[] s = new float[cur.size()];
                     for (int i = 0; i < s.length; i++) s[i] = cur.get(i);
                     cur.clear();
                     strokes.add(s);
-                    undo.add(new Object[]{"add", strokes.size() - 1, s});
-                    invalidate();
+                    styles.add(curStyle);
+                    undo.add(new Object[]{"add", strokes.size() - 1, s, curStyle});
+                    redo.clear();
+                    // Draw the finished stroke into the page picture; no full-page redraw (no e-ink flash).
+                    if (cache != null && cacheOk) {
+                        Canvas cc = new Canvas(cache);
+                        cc.scale(u, u);
+                        if (Pens.marker(curStyle)) cacheOk = false; // goes under the ink: redraw that patch properly
+                        else stroke(cc, s, curStyle);
+                    }
+                    dirty(s, curStyle);
                     if (listener != null) listener.changed();
                     return true;
+                }
                 case MotionEvent.ACTION_CANCEL:
-                    cur.clear();
-                    invalidate();
+                    if (cur.size() >= 2) {
+                        float[] s = new float[cur.size()];
+                        for (int i = 0; i < s.length; i++) s[i] = cur.get(i);
+                        cur.clear();
+                        dirty(s, curStyle);
+                    } else cur.clear();
                     return true;
             }
             return true;
@@ -360,9 +462,13 @@ final class PenJournal {
                 float[] s = strokes.get(i);
                 for (int j = 0; j + 1 < s.length; j += 2) {
                     if (Math.abs(s[j] - x) < r && Math.abs(s[j + 1] - y) < r) {
-                        undo.add(new Object[]{"del", i, s});
+                        int st = styles.get(i);
+                        undo.add(new Object[]{"del", i, s, st});
+                        redo.clear();
                         strokes.remove(i);
-                        invalidate();
+                        styles.remove(i);
+                        cacheOk = false;
+                        dirty(s, st);
                         if (listener != null) listener.changed();
                         break;
                     }

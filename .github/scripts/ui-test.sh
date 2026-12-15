@@ -41,6 +41,41 @@ done
 adb shell am start -n app.margin/.MainActivity --es tab home --es open journal
 shot journal
 adb shell input keyevent KEYCODE_BACK
+echo "== pen journal and pen box =="
+tapdesc() { # taps the view whose content description is $1
+  adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1
+  local b=$(adb shell cat /sdcard/ui.xml | tr '>' '\n' | grep "content-desc=\"$1\"" | head -1 | grep -o 'bounds="[^"]*"' | grep -o '[0-9]*' | tr '\n' ' ')
+  set -- $b
+  if [ $# -ge 4 ]; then adb shell input tap $(( ($1 + $3) / 2 )) $(( ($2 + $4) / 2 )); else echo "no view for that description"; fi
+}
+adb shell am start -n app.margin/.MainActivity --es tab home --ez penJournal true --es open journal
+sleep 4
+adb shell input stylus swipe 300 700 700 760 400
+adb shell input stylus swipe 300 800 900 820 400
+shot penjournal 3
+tapdesc Pen
+shot penmenu 3
+tapdesc Blue
+tapdesc Bold
+adb shell input keyevent KEYCODE_BACK
+sleep 1
+adb shell input stylus swipe 300 950 900 980 400
+tapdesc Highlighter
+adb shell input stylus swipe 280 760 720 760 400
+shot penblue 3
+tapdesc Undo
+tapdesc Undo
+shot penundo 3
+tapdesc Redo
+tapdesc Eraser
+adb shell input stylus swipe 280 700 900 1000 400
+shot penerase 3
+adb shell input keyevent KEYCODE_BACK
+adb shell am start -n app.margin/.MainActivity --es tab home --ez penJournal false
+sleep 2
+echo "== Open Library from the runner (API shape check) =="
+curl -s -m 20 "https://openlibrary.org/search.json?limit=2&fields=cover_i&q=Thinking+Fast+and+Slow" | head -c 300; echo
+curl -s -m 20 -o /dev/null -w "cover http %{http_code} %{size_download} bytes\n" -L "https://covers.openlibrary.org/b/id/8231856-M.jpg"
 adb shell am start -n app.margin/.MainActivity --es tab home --es open handpad
 shot handpad
 adb shell input keyevent KEYCODE_BACK
@@ -50,7 +85,7 @@ adb shell input keyevent KEYCODE_BACK
 adb shell am start -n app.margin/.MainActivity --es tab home --es open settings --es section home
 shot settingshome
 adb shell input keyevent KEYCODE_BACK
-for sec in today reading writing permissions; do
+for sec in today reading writing permissions screen gestures ai; do
   adb shell am start -n app.margin/.MainActivity --es tab home --es open settings --es section $sec
   shot settings$sec
   adb shell input keyevent KEYCODE_BACK

@@ -178,6 +178,13 @@ public class SettingsActivity extends Activity {
             catch (Exception e) { Toast.makeText(this, "No folder picker on this device", Toast.LENGTH_LONG).show(); }
         }), 10);
 
+        ui.add(col, caption("Book covers"), 22);
+        ui.add(col, helpText("Margin takes each cover from inside the book (EPUB, PDF, CBZ). Books without one get a drawn paper cover."), 4);
+        ui.add(col, toggle("Find missing covers online", "coversOnline", false,
+                "Looks up books without a cover by title on Open Library (a free library by the Internet Archive). "
+                + "Only titles are sent, never your files. Without it: those books keep a paper cover."), 10);
+        ui.add(col, ui.button("Refresh all covers", v -> refreshCovers()), 8);
+
         ui.add(col, caption("Apps"), 22);
         for (String role : new String[]{Apps.READER, Apps.LIBRARY, Apps.DICT, Apps.BROWSER}) {
             ui.add(col, valueRow(Apps.roleName(role), Apps.roleLabel(this, role), v -> pickRole(role)), 4);
@@ -847,6 +854,24 @@ public class SettingsActivity extends Activity {
                     rebuild();
                 })
                 .setNegativeButton("Cancel", null).show();
+    }
+
+    /** Reads every cover again and says how many it found, so you can see it worked. */
+    private void refreshCovers() {
+        List<org.json.JSONObject> books = Library.cached(this);
+        if (books.isEmpty()) {
+            Toast.makeText(this, "No books yet. Add a book folder first.", Toast.LENGTH_LONG).show();
+            return;
+        }
+        Toast.makeText(this, "Reading " + books.size() + " covers…", Toast.LENGTH_SHORT).show();
+        Covers.refresh(this, books, (found, total) -> {
+            if (isFinishing()) return;
+            ui.dialog().setTitle("Covers refreshed")
+                    .setMessage(found + " of " + total + " books have a cover."
+                            + (found < total && !Covers.online(this)
+                            ? "\n\nThe rest have none inside the file. Switch on Find missing covers online to look them up." : ""))
+                    .setPositiveButton("OK", null).show();
+        });
     }
 
     /** Group names from before 2.0, still used by older links. */

@@ -60,7 +60,7 @@ It prefers Boox's own apps (NeoReader, Notes, Library, Dictionary) and falls bac
 | One thing, one timer, a week of focus | Every app, in calm greys | Select text in any app: explain, summarise or save it |
 | **Pen journal** | **Handwriting** | **Settings** |
 | <img src="docs/images/preview-journal.jpg" width="240" alt="Pen journal"> | <img src="docs/images/preview-handwriting.jpg" width="240" alt="Handwriting a task"> | <img src="docs/images/preview-settings.jpg" width="240" alt="Settings"> |
-| Pages, an eraser and a five-minute gratitude template | With a pen, tasks and your intention are written by hand | Grouped, with icons |
+| Pages, a pen box and a five-minute gratitude template | With a pen, tasks and your intention are written by hand | Grouped, with icons |
 
 ## Install
 
@@ -84,7 +84,7 @@ All of them are optional, and **Settings → Permissions** shows each one with w
 
 | Permission | Why | Required? |
 |---|---|---|
-| Internet | Only to reach the AI provider you set up, and Notion, Google Tasks or Microsoft To Do if you connect them | Optional (nothing connected, no network) |
+| Internet | Only to reach the AI provider you set up, Notion, Google Tasks or Microsoft To Do if you connect them, and Open Library if you switch on **Find missing covers online** (titles only) | Optional (nothing connected, no network) |
 | Folder access (Android's folder picker) | To list books in the folders you choose. Nothing else on the tablet | Optional |
 | Usage access | To add up minutes in reading and writing apps for "Today so far" | Optional |
 | Do Not Disturb access | To silence notifications during a focus session | Optional |
@@ -118,7 +118,7 @@ All of them are optional, and **Settings → Permissions** shows each one with w
 - **Library:** your books as covers. Search, sort by Recent, A–Z or New, and turn pages by swiping sideways, tapping **Next**, or with page keys. Books you open appear on Home under **Continue reading**.
 - **Tasks from Google Tasks and Microsoft To Do** (switched on in the next update): **Settings → Tasks → + Google Tasks** or **+ Microsoft To Do**, sign in, done. Add as many accounts as you like. Their tasks sit in the same list as Margin's own, with the list's name in small grey letters. Tick, edit or delete them on Home, and choose where new typed tasks go. Home shows tasks that are due today, overdue or undated.
 - **Day summary:** with AI set up, three or four plain sentences under the date sum up your day from your intention, schedule, tasks, books and focus. It changes only when your day does. Switch it off in **Settings → Today → Day summary**. Email isn't included: Margin doesn't read your mail.
-- **Journal:** with a pen, **Journal** opens a paper page to write on. Only the pen writes; fingers turn pages with a sideways swipe (or tap **‹ ›**), add pages with **+ Page**, erase and undo from the top bar. Pick a template in **More** or **Settings → Writing**: Five-minute gratitude, Evening reflection, Morning pages, Daily log, lined or dotted. **To text** asks your AI to read the pages and keeps the text with the journal, so it can be searched and synced.
+- **Journal:** with a pen, **Journal** opens a paper page to write on. Only the pen writes; fingers turn pages with a sideways swipe (or tap **‹ ›**), add pages with **+ Page**. The **pen box** in the top bar has the pen (tap it again for 5 colours and 3 sizes), a highlighter, an eraser, undo and redo. Margin redraws only where you write, so the page doesn't flash after each stroke. Tasks and your intention on Home are written in the same pen colour. Pick a template in **More** or **Settings → Writing**: Five-minute gratitude, Evening reflection, Morning pages, Daily log, lined or dotted. **To text** asks your AI to read the pages and keeps the text with the journal, so it can be searched and synced.
 - **Notes:** **Notebook** opens Boox Notes. **Type a note** and **Journal** open Margin's own paper page. In a note, **✦ AI** can tidy, summarise, find tasks, ask you questions or suggest a next paragraph. **More → Send to Keep or another app** shares it.
 - **Sync notes (Settings):** every save is copied to a **folder** you pick (as Markdown, for Boox Cloud, Dropbox, Drive or Syncthing to carry) and/or to **Notion**, as pages inside a page you choose. Google doesn't offer Keep sync to personal accounts, so Keep is reached with **Send**.
 - **Focus:** choose Reading, Writing or an app, choose minutes, **Start focus**. Margin opens that app; Home shows the minutes left; the app list asks before opening during a session.
@@ -174,7 +174,7 @@ Choose Margin again under the system's **Home app** setting, or use the `adb` co
 
 <details><summary>A book or its cover is missing or out of date</summary>
 
-In **Library**, tap **Folders** → **Refresh books and covers**. Margin reads every book folder again and makes each cover afresh from the book file. EPUB, CBZ and PDF files have covers; other formats get a drawn paper cover.
+In **Library**, tap **Folders** → **Refresh books and covers**, or **Settings → Reading → Refresh all covers**. Margin reads every cover again and tells you how many it found. EPUB, CBZ and PDF files carry their own cover. For the rest (MOBI, AZW3, FB2 or EPUBs without one), switch on **Settings → Reading → Find missing covers online**: Margin looks the title up on Open Library. Only the title is sent.
 </details>
 
 <details><summary>Notebook or Boox Library opens the wrong screen</summary>
@@ -246,7 +246,7 @@ The build is signed with the debug key unless you give it your own.
 | `Pager.java` | Lists that turn pages instead of scrolling |
 | `Apps.java` | Finds and opens apps; app roles (reader, notes, library…), hidden apps |
 | `Boox.java` | Finds Boox Notes and Library inside the Boox home app |
-| `Covers.java`, `CoverView.java` | Book covers from EPUB, PDF and CBZ files, or a drawn paper cover |
+| `Covers.java`, `CoverView.java` | Book covers from EPUB, PDF and CBZ files, optionally Open Library, or a drawn paper cover |
 | `Library.java` | Lists books in the folders you picked and opens them in your reader |
 | `Store.java` | Notes, tasks, recent books and focus log as small JSON files on the device |
 | `Focus.java`, `FocusReceiver.java` | Focus sessions, Do Not Disturb, the end-of-session notice |
@@ -255,7 +255,7 @@ The build is signed with the debug key unless you give it your own.
 | `Secret.java` | Encrypts the API key with the Android Keystore |
 | `NoteActivity.java` | The typing page and its AI helpers |
 | `TourActivity.java` | The first-use tour and its small drawings |
-| `PenJournal.java`, `PenJournalActivity.java` | The pen journal: pages, templates, eraser, To text |
+| `PenJournal.java`, `PenJournalActivity.java`, `Pens.java` | The pen journal: pages, templates, the pen box (colours, sizes, highlighter, eraser, undo, redo), To text |
 | `Gestures.java`, `LockAdmin.java` | Finger gestures and the pen button; the optional screen lock |
 | `Ink.java`, `Scribe.java` | Handwriting pad and AI handwriting-to-text |
 | `Brief.java` | The AI day summary under the date |

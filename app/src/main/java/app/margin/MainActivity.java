@@ -138,6 +138,10 @@ public class MainActivity extends Activity {
             i.removeExtra("hideNav");
             Ui.tuckNavigation(this);
         }
+        if (BuildConfig.DEBUG && i.hasExtra("penJournal")) {
+            Store.prefs(this).edit().putBoolean("journalPen", i.getBooleanExtra("penJournal", true)).apply();
+            i.removeExtra("penJournal");
+        }
         String t = i.getStringExtra("tab");
         if (t != null) for (String x : TABS) if (x.equals(t)) tab = t;
         String open = i.getStringExtra("open");
@@ -1254,8 +1258,17 @@ public class MainActivity extends Activity {
                         }).setNegativeButton("Keep", null).show())
                 .setPositiveButton("Add a folder", (d, w) -> pickFolder())
                 .setNeutralButton("Refresh books and covers", (d, w) -> {
-                    Covers.clear(this);
-                    scan(true);
+                    Toast.makeText(this, "Looking for books and covers…", Toast.LENGTH_SHORT).show();
+                    new Thread(() -> {
+                        List<org.json.JSONObject> books;
+                        try { books = Library.scan(this); } catch (RuntimeException e) { books = Library.cached(this); }
+                        final List<org.json.JSONObject> fb = books;
+                        runOnUiThread(() -> Covers.refresh(this, fb, (found, total) -> {
+                            if (isFinishing() || isDestroyed()) return;
+                            Toast.makeText(this, total + " books · " + found + " with a cover", Toast.LENGTH_LONG).show();
+                            if (READ.equals(tab)) render();
+                        }));
+                    }, "margin-refresh").start();
                 })
                 .setNegativeButton("Close", null).show();
     }
