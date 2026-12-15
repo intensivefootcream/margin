@@ -701,6 +701,11 @@ public class MainActivity extends Activity {
     @Override
     protected void onActivityResult(int req, int res, Intent data) {
         super.onActivityResult(req, res, data);
+        if (req == REQ_HOME_ROLE && res != RESULT_OK && !isHome()) {
+            // Some tablets skip the role dialog: fall back to the system Home setting.
+            try { startActivity(new Intent(Settings.ACTION_HOME_SETTINGS)); } catch (Exception ignored) {}
+            return;
+        }
         if (req == REQ_FOLDER && res == RESULT_OK && data != null && data.getData() != null) {
             try {
                 Library.keepFolder(this, data.getData());

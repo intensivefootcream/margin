@@ -71,11 +71,17 @@ final class Ui {
         w.setBackgroundDrawable(new ColorDrawable(bg));
         w.setStatusBarColor(bg);
         w.setNavigationBarColor(bg);
-        WindowInsetsController ic = w.getInsetsController();
-        if (ic != null) {
-            int mask = WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS
-                    | WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS;
-            ic.setSystemBarsAppearance(ink ? 0 : mask, mask);
+        if (android.os.Build.VERSION.SDK_INT >= 30) {
+            WindowInsetsController ic = w.getInsetsController();
+            if (ic != null) {
+                int mask = WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS
+                        | WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS;
+                ic.setSystemBarsAppearance(ink ? 0 : mask, mask);
+            }
+        } else {
+            View d = w.getDecorView();
+            int flags = View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR | View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR;
+            d.setSystemUiVisibility(ink ? 0 : flags);
         }
     }
 
