@@ -182,28 +182,91 @@ final class Library {
         Intent i = new Intent(Intent.ACTION_VIEW);
         i.setDataAndType(u, mimeFor(ext, mime));
         i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK);
-        String reader = Apps.rolePkg(a, Apps.READER);
-        boolean opened = false;
-        if (reader != null) {
-            Intent direct = new Intent(i).setPackage(reader);
-            if (direct.resolveActivity(a.getPackageManager()) != null) {
-                try {
-                    a.startActivity(direct);
-                    opened = true;
-                } catch (ActivityNotFoundException | SecurityException ignored) {}
+        android.content.ComponentName cn = readerFor(a, i);
+        if (cn != null) {
+            launch(a, new Intent(i).setComponent(cn), uri, title, ext);
+            return;
+        }
+        java.util.List<android.content.pm.ResolveInfo> hs = handlers(a, i);
+        if (hs.isEmpty()) {
+            Toast.makeText(a, "No app here can open ." + ext + " files", Toast.LENGTH_LONG).show();
+            return;
+        }
+        // Several readers and none of them known: ask once, then always use that one.
+        android.content.pm.PackageManager pm = a.getPackageManager();
+        String[] names = new String[hs.size()];
+        for (int k = 0; k < names.length; k++) names[k] = hs.get(k).loadLabel(pm).toString();
+        new Ui(a).dialog().setTitle("Read books with")
+                .setItems(names, (d, w) -> {
+                    android.content.pm.ActivityInfo ai = hs.get(w).activityInfo;
+                    Apps.setRole(a, Apps.READER, ai.packageName);
+                    Apps.clearCache();
+                    launch(a, new Intent(i).setComponent(new android.content.ComponentName(ai.packageName, ai.name)), uri, title, ext);
+                })
+                .setNegativeButton("Cancel", null).show();
+    }
+
+    /** Apps (not Margin) that can open this book. */
+    private static java.util.List<android.content.pm.ResolveInfo> handlers(Activity a, Intent i) {
+        java.util.List<android.content.pm.ResolveInfo> out = new java.util.ArrayList<>();
+        for (android.content.pm.ResolveInfo r : a.getPackageManager().queryIntentActivities(i, 0)) {
+            if (r.activityInfo != null && !a.getPackageName().equals(r.activityInfo.packageName)) out.add(r);
+        }
+        return out;
+    }
+
+    /**
+     * The reader to open this book in, without asking: the one you chose, else Boox's
+     * NeoReader (any Onyx app that reads it), else a known reader, else the only one there is.
+     */
+    private static android.content.ComponentName readerFor(Activity a, Intent i) {
+        java.util.List<android.content.pm.ResolveInfo> hs = handlers(a, i);
+        // Only a reader you picked yourself comes before Boox's own.
+        String chosen = Store.prefs(a).getString("role_" + Apps.READER, null);
+        if (chosen != null && chosen.contains("/")) chosen = chosen.substring(0, chosen.indexOf('/'));
+        if (chosen != null) {
+            for (android.content.pm.ResolveInfo r : hs) {
+                if (r.activityInfo.packageName.equals(chosen)) return new android.content.ComponentName(chosen, r.activityInfo.name);
             }
         }
-        if (!opened) {
-            try {
-                a.startActivity(Intent.createChooser(i, "Open with").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
-                opened = true;
-            } catch (ActivityNotFoundException e) {
-                Toast.makeText(a, "No app here can open ." + ext + " files", Toast.LENGTH_LONG).show();
+        for (String p : Apps.candidates(Apps.READER)) {
+            if (!p.startsWith("com.onyx")) continue;
+            for (android.content.pm.ResolveInfo r : hs) {
+                if (r.activityInfo.packageName.equals(p)) return new android.content.ComponentName(p, r.activityInfo.name);
             }
         }
-        if (opened) {
+        for (android.content.pm.ResolveInfo r : hs) {
+            if (r.activityInfo.packageName.startsWith("com.onyx")) {
+                return new android.content.ComponentName(r.activityInfo.packageName, r.activityInfo.name);
+            }
+        }
+        for (String p : Apps.candidates(Apps.READER)) {
+            for (android.content.pm.ResolveInfo r : hs) {
+                if (r.activityInfo.packageName.equals(p)) return new android.content.ComponentName(p, r.activityInfo.name);
+            }
+        }
+        if (hs.size() == 1) return new android.content.ComponentName(hs.get(0).activityInfo.packageName, hs.get(0).activityInfo.name);
+        if (chosen != null) {
+            // The chosen reader may not say it opens this type; try it anyway.
+            Intent direct = new Intent(i).setPackage(chosen);
+            android.content.pm.ResolveInfo r = a.getPackageManager().resolveActivity(direct, 0);
+            if (r != null && r.activityInfo != null) return new android.content.ComponentName(chosen, r.activityInfo.name);
+        }
+        return null;
+    }
+
+    private static void launch(Activity a, Intent i, String uri, String title, String ext) {
+        try {
+            a.startActivity(i);
             a.overridePendingTransition(0, 0);
             Store.addRecent(a, uri, title, ext);
+        } catch (ActivityNotFoundException | SecurityException e) {
+            try {
+                a.startActivity(Intent.createChooser(new Intent(i).setComponent(null), "Open with").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+                Store.addRecent(a, uri, title, ext);
+            } catch (ActivityNotFoundException e2) {
+                Toast.makeText(a, "No app here can open ." + ext + " files", Toast.LENGTH_LONG).show();
+            }
         }
     }
 }

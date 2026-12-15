@@ -170,7 +170,7 @@ Boox keeps Notes and Library inside its own home app, and their screen names var
 
 <details><summary>A book opens in the wrong app, or asks every time</summary>
 
-**Settings → Reading → Reader** and choose your reader. Margin opens books there directly.
+**Settings → Reading → Reader** and choose your reader. Margin opens books there directly. On a Boox it uses NeoReader without asking; on other tablets it asks once and remembers.
 </details>
 
 <details><summary>"Today so far" only shows focus minutes</summary>
