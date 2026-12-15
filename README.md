@@ -4,7 +4,7 @@
   <a href="https://github.com/intensivefootcream/margin/releases/latest"><img src="https://img.shields.io/github/v/release/intensivefootcream/margin?label=Download&color=111111" alt="Download"></a>
   <a href="#install"><img src="https://img.shields.io/badge/Android-10%2B-111111" alt="Android 10+"></a>
   <a href="#compatibility"><img src="https://img.shields.io/badge/made%20for-e--ink-B3261E" alt="Made for e-ink"></a>
-  <a href="#build-from-source"><img src="https://img.shields.io/badge/size-130%20KB-111111" alt="130 KB"></a>
+  <a href="#build-from-source"><img src="https://img.shields.io/badge/size-160%20KB-111111" alt="160 KB"></a>
   <a href="#permissions-and-privacy"><img src="https://img.shields.io/badge/tracking-none-111111" alt="No tracking"></a>
 </p>
 
