@@ -17,6 +17,7 @@ import android.widget.ScrollView;
 import android.widget.TextView;
 import android.widget.Toast;
 
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -227,8 +228,8 @@ public class SettingsActivity extends Activity {
         }
         ui.add(col, toggle("Colour app icons", "colorIcons", false, "Off keeps icons in calm greys."), 14);
 
-        // Screen and gestures: how Margin sits on the tablet and how your fingers and pen move around.
-        section(col, "screen", "Screen & gestures");
+        // Screen: how Margin sits on the tablet.
+        section(col, "screen", "Screen");
         boolean isHome = isHome();
         ui.add(col, ui.body(isHome ? "Margin is your home screen." : "Margin isn't your home screen yet."), 6);
         if (!isHome) {
@@ -250,16 +251,13 @@ public class SettingsActivity extends Activity {
                 + "Swipe down from the top edge to see the bar for a moment."), 14);
         ui.add(col, toggle("Clean the screen when changing pages", "cleanOnPage", false,
                 "A short black flash that clears e-ink ghosting. A two-finger tap does it any time."), 14);
-        ui.add(col, caption("Gestures"), 22);
-        if (Gestures.helperWanted(this)) {
-            boolean on = Gestures.helperOn(this);
-            ui.add(col, valueRow("Margin gestures helper", on ? "On" : "Off",
-                    on ? "Lets gestures lock the tablet and open notifications. It reads nothing on your screen."
-                       : "Needed to lock the tablet and open notifications. Tap, then switch on Margin gestures.",
-                    v -> Gestures.openHelperSettings(this)), 6);
-            if (!on) ui.add(col, valueRow("Android says it's restricted?", "How",
-                    "Three steps to unblock it, in Settings → Permissions.",
-                    v -> open(this, "permissions")), 4);
+        // Gestures: what fingers and the pen's button do.
+        section(col, "gestures", "Gestures");
+        ui.add(col, helpText("Fingers move around, the pen writes. Each gesture works on empty space; tap one to change it."), 4);
+        if (Gestures.helperWanted(this) && !Gestures.helperOn(this)) {
+            ui.add(col, valueRow("Screen lock", "Allow",
+                    "A gesture is set to lock the screen. Android asks you once to allow it.",
+                    v -> Gestures.openHelperSettings(this)), 10);
         }
         ui.add(col, caption("Fingers"), 14);
         for (String g : Gestures.ALL) {
@@ -300,24 +298,11 @@ public class SettingsActivity extends Activity {
                                 .putExtra(Settings.EXTRA_APP_PACKAGE, getPackageName()));
                     }
                 }), 4);
-        ui.add(col, valueRow("Margin gestures (accessibility)", Gestures.helperOn(this) ? "On" : "Off",
-                "Lets a gesture lock the tablet or open notifications. Reads nothing on screen. Without it: those two gestures do nothing.",
+        ui.add(col, valueRow("Screen lock", Gestures.helperOn(this) ? "On" : "Off",
+                "Lets a double-tap lock the screen. Margin can do nothing else with it. After this kind of lock, "
+                + "Android asks for your PIN once instead of fingerprint or face. Without it: lock with the power button.",
                 v -> Gestures.openHelperSettings(this)), 4);
-
-        ui.add(col, caption("Android says \"restricted\" or \"denied\"?"), 22);
-        ui.add(col, helpText("Android blocks accessibility for apps installed from a file. You can unblock Margin yourself:\n"
-                + "① Try to switch it on once (Android says it's denied: tap OK).\n"
-                + "② Open App info below → ⋮ (top right) → Allow restricted settings → confirm.\n"
-                + "③ Switch it on again."), 6);
-        ui.add(col, valueRow("Margin's App info", "Open", null, v -> Gestures.openAppInfo(this)), 6);
-        ui.add(col, helpText("No ⋮ on that page? Some tablets hide it. From a computer with USB debugging on, run:\n"
-                + "adb shell appops set app.margin ACCESS_RESTRICTED_SETTINGS allow"), 8);
-        ui.add(col, ui.button("Copy that command", v -> {
-            android.content.ClipboardManager cm = getSystemService(android.content.ClipboardManager.class);
-            if (cm != null) cm.setPrimaryClip(android.content.ClipData.newPlainText("adb",
-                    "adb shell appops set app.margin ACCESS_RESTRICTED_SETTINGS allow"));
-            Toast.makeText(this, "Copied", Toast.LENGTH_SHORT).show();
-        }), 8);
+        ui.add(col, helpText("Remove Margin later? Switch Screen lock off first (tap it above), then uninstall."), 8);
 
         // AI.
         aiSection(col);
@@ -445,8 +430,11 @@ public class SettingsActivity extends Activity {
                         ? new Object[][]{todayRow, tasksRow, readRow, writeRow, syncRow}
                         : new Object[][]{todayRow, readRow, writeRow, syncRow},
                 {{"look", "Look", R.drawable.ic_palette, look},
-                 {"screen", "Screen & gestures", R.drawable.ic_gesture, (sideNav() ? "Tabs on the side" : "Tabs at the bottom")
-                         + " · double-tap: " + Gestures.label(this, Gestures.action(this, Gestures.TAP2)).toLowerCase(java.util.Locale.ROOT)}},
+                 {"screen", "Screen", R.drawable.ic_screen, (sideNav() ? "Tabs on the side" : "Tabs at the bottom")
+                         + (p.getBoolean("hideNavBar", Ui.hideNavDefault(this)) ? " · full screen" : "")},
+                 {"gestures", "Gestures", R.drawable.ic_gesture, "Double-tap: "
+                         + Gestures.label(this, Gestures.action(this, Gestures.TAP2)).toLowerCase(java.util.Locale.ROOT)
+                         + " · pen button: " + Gestures.label(this, Gestures.action(this, Gestures.PEN2)).toLowerCase(java.util.Locale.ROOT)}},
                 {{"ai", "AI", R.drawable.ic_nav_ask, ai},
                  {"permissions", "Permissions", R.drawable.ic_shield, permSub()}},
                 {{"backup", "Your data", R.drawable.ic_box, "Export, back up, restore"},
@@ -476,7 +464,7 @@ public class SettingsActivity extends Activity {
         boolean[] on = {isHome(), Cal.allowed(this), Usage.allowed(this), Focus.dndAllowed(this), notes, Gestures.helperOn(this)};
         int n = 0;
         for (boolean b : on) if (b) n++;
-        return n + " of " + on.length + " on · how to unblock";
+        return n + " of " + on.length + " on";
     }
 
     private String taskSub() {
@@ -574,14 +562,13 @@ public class SettingsActivity extends Activity {
         }
 
         String model = Ai.model(this, pv);
-        ui.add(col, valueRow("Model", model, v -> editModel(pv)), 10);
+        ui.add(col, valueRow("Model", model + "  ▾", v -> pickModel(pv)), 10);
         LinearLayout tr = ui.row();
-        tr.addView(ui.button("Choose from list", v -> loadModels(pv)), ui.margins(Ui.weight(1), 0, 0, 6, 0));
-        tr.addView(ui.button("Test", v -> {
+        tr.addView(ui.button("Test " + Ai.name(pv), v -> {
             if (!pv.equals(Ai.provider(this))) p.edit().putString("aiProvider", pv).apply();
             AiRun.ask(this, ui, "Reply with one short friendly sentence confirming you're connected.",
                     a -> AiRun.show(this, ui, "Connected", a, "OK", () -> {}, null, null));
-        }), ui.margins(Ui.weight(1), 6, 0, 0, 0));
+        }), Ui.weight(1));
         ui.add(col, tr, 8);
         ui.add(col, helpText("Your key is encrypted with this tablet's hardware keystore and is never included "
                 + "in backups. What you ask, and the notes or tasks an action names, are sent to "
@@ -639,6 +626,40 @@ public class SettingsActivity extends Activity {
         return card;
     }
 
+    /** Good choices for each provider, with a word on each. Works without a key or a connection. */
+    private static String[][] suggestedModels(String pv) {
+        switch (pv) {
+            case Ai.CLAUDE: return new String[][]{{"claude-opus-5-5", "best for reading and writing"},
+                    {"claude-sonnet-5-5", "faster, costs less"}, {"claude-haiku-5-5", "quickest, cheapest"}};
+            case Ai.GEMINI: return new String[][]{{"gemini-flash-lite-latest", "free, quick"},
+                    {"gemini-flash-latest", "free, smarter"}, {"gemini-pro-latest", "best, smaller free allowance"}};
+            default: return new String[][]{{Ai.defaultModel(pv), "Margin's default"}};
+        }
+    }
+
+    /** The model menu: suggested models, every model the provider offers, or a name you type. */
+    private void pickModel(String pv) {
+        String[][] sug = suggestedModels(pv);
+        String cur = Ai.model(this, pv);
+        List<String> keys = new ArrayList<>();
+        List<CharSequence> labels = new ArrayList<>();
+        for (String[] m : sug) {
+            keys.add(m[0]);
+            labels.add((m[0].equals(cur) ? "● " : "○ ") + m[0] + "  ·  " + m[1]);
+        }
+        boolean known = false;
+        for (String k : keys) if (k.equals(cur)) known = true;
+        if (!known) { keys.add(0, cur); labels.add(0, "● " + cur + "  ·  your choice"); }
+        keys.add("*all"); labels.add("All models from " + Ai.name(pv) + "…");
+        keys.add("*type"); labels.add("Type a model name…");
+        ui.dialog().setTitle("Model").setItems(labels.toArray(new CharSequence[0]), (d, w) -> {
+            String k = keys.get(w);
+            if ("*all".equals(k)) loadModels(pv);
+            else if ("*type".equals(k)) editModel(pv);
+            else { p.edit().putString("aiModel_" + pv, k).apply(); rebuild(); }
+        }).setNegativeButton("Cancel", null).show();
+    }
+
     private void editModel(String pv) {
         EditText e = ui.field(Ai.defaultModel(pv), false);
         e.setTypeface(ui.sans);
@@ -660,7 +681,10 @@ public class SettingsActivity extends Activity {
         new Thread(() -> {
             List<String> list = null;
             String err = null;
-            try { list = Ai.models(this, pv); } catch (Ai.AiException e) { err = e.getMessage(); }
+            if (Ai.key(this, pv).isEmpty() && !Ai.CUSTOM.equals(pv) && !Ai.OPENROUTER.equals(pv)) err = "Save your " + Ai.name(pv) + " key first, then the full list can load.";
+            else try { list = Ai.models(this, pv); }
+            catch (Ai.AiException e) { err = e.getMessage(); }
+            catch (Throwable e) { err = "Couldn't read the list. Pick a suggested model or type a name."; }
             final List<String> fl = list;
             final String fe = err;
             runOnUiThread(() -> {
@@ -831,7 +855,7 @@ public class SettingsActivity extends Activity {
     private static String legacy(String k) {
         if (k == null) return null;
         switch (k) {
-            case "home": case "gestures": return "screen";
+            case "home": return "screen";
             case "apps": case "books": return "reading";
             case "goals": case "focus": return "today";
             default: return k;
@@ -965,7 +989,7 @@ public class SettingsActivity extends Activity {
     private View gestureRow(String g) {
         String a = Gestures.action(this, g);
         String value = Gestures.label(this, a);
-        if (Gestures.needsHelper(a) && !Gestures.helperOn(this)) value += " · needs helper";
+        if (Gestures.needsHelper(a) && !Gestures.helperOn(this)) value += " · allow it first";
         return valueRow(Gestures.name(g), value, Gestures.hint(g), v -> {
             String[] keys = Gestures.ACTIONS;
             String[] labels = new String[keys.length + 1];

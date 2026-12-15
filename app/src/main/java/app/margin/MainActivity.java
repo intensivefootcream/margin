@@ -226,7 +226,12 @@ public class MainActivity extends Activity {
         String a = Gestures.action(this, g);
         if ("none".equals(a)) return;
         if (Gestures.needsHelper(a)) {
-            if (!Gestures.system(a)) helperMissing(g);
+            if (!Gestures.system(this, a)) lockMissing(g);
+            return;
+        }
+        if ("notifications".equals(a) || "quick".equals(a)) {
+            if (!Gestures.system(this, a))
+                Toast.makeText(this, "This tablet doesn't let apps open that panel. Swipe down from the top edge instead.", Toast.LENGTH_LONG).show();
             return;
         }
         if (a.startsWith("app:")) {
@@ -245,15 +250,12 @@ public class MainActivity extends Activity {
         }
     }
 
-    /** A gesture wants to lock the tablet or open notifications, but the helper is off. */
-    private void helperMissing(String g) {
-        ui.dialog().setTitle("Switch on Margin gestures")
-                .setMessage("Android lets only an accessibility helper lock the tablet or open notifications. "
-                        + "Margin's helper does just that, and reads nothing on your screen.\n\n"
-                        + "① Tap Switch on → Margin gestures → On.\n"
-                        + "② Greyed out? App info → ⋮ → Allow restricted settings, then ① again.")
-                .setPositiveButton("Switch on", (d, w) -> Gestures.openHelperSettings(this))
-                .setNeutralButton("App info", (d, w) -> Gestures.openAppInfo(this))
+    /** A gesture wants to lock the tablet, but Margin may not lock yet. */
+    private void lockMissing(String g) {
+        ui.dialog().setTitle("Let Margin lock the screen")
+                .setMessage("Android asks once before an app may lock the screen. Margin can do nothing else with it.\n\n"
+                        + "Good to know: after this kind of lock, Android asks for your PIN once (no fingerprint or face).")
+                .setPositiveButton("Allow", (d, w) -> Gestures.openHelperSettings(this))
                 .setNegativeButton("Turn this gesture off", (d, w) -> Gestures.set(this, g, "none"))
                 .show();
     }

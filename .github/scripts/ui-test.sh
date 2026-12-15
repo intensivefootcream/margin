@@ -88,7 +88,7 @@ adb shell am start -n app.margin/.MainActivity --es tab home --ez hideTop false
 shot hometopbar 5
 adb shell am start -n app.margin/.MainActivity --es tab home --ez hideTop true
 sleep 2
-adb shell am start -n app.margin/.MainActivity --es tab home --es open settings --es section home
+adb shell am start -n app.margin/.MainActivity --es tab home --es open settings --es section screen
 shot settingshomehide
 adb shell input keyevent KEYCODE_BACK
 sleep 2
@@ -99,22 +99,22 @@ shot settingsgest
 adb shell input keyevent KEYCODE_BACK
 adb shell am start -n app.margin/.MainActivity --es tab write
 sleep 3
-# Helper off: a swipe down explains how to switch it on.
-adb shell input swipe 700 600 700 1200 200
-shot gestnohelper 3
-adb shell input keyevent KEYCODE_BACK
-# Helper on: swipe down opens notifications, swipe up opens Apps, double-tap locks.
-adb shell settings put secure enabled_accessibility_services app.margin/app.margin.Helper
-adb shell settings put secure accessibility_enabled 1
-sleep 4
-adb shell am start -n app.margin/.MainActivity --es tab write
-sleep 3
+# Swipe down pulls the notification shade (no helper needed now).
 adb shell input swipe 700 600 700 1200 200
 shot gestshade 3
 adb shell cmd statusbar collapse
 sleep 2
 adb shell input swipe 700 1200 700 600 200
 shot gestup 3
+# Lock off: a double-tap asks to allow the screen lock.
+adb shell am start -n app.margin/.MainActivity --es tab home
+sleep 3
+adb shell "input tap 40 1000 & sleep 0.12; input tap 40 1000"
+shot gestnolock 3
+adb shell input keyevent KEYCODE_BACK
+# Lock on (device admin): a double-tap locks.
+adb shell dpm set-active-admin app.margin/.LockAdmin || true
+sleep 2
 adb shell am start -n app.margin/.MainActivity --es tab home
 sleep 3
 adb shell "input tap 40 1000 & sleep 0.12; input tap 40 1000"
@@ -125,8 +125,10 @@ sleep 2
 adb shell am start -n app.margin/.MainActivity --es tab home --es open settings --es section gestures
 shot settingsgeston
 adb shell input keyevent KEYCODE_BACK
-adb shell settings delete secure enabled_accessibility_services
-adb shell settings put secure accessibility_enabled 0
+adb shell am start -n app.margin/.MainActivity --es tab home --es open settings --es section permissions
+shot settingsperm2
+adb shell input keyevent KEYCODE_BACK
+adb shell dpm remove-active-admin app.margin/.LockAdmin || true
 sleep 2
 adb shell am start -n app.margin/.AskActivity -a android.intent.action.PROCESS_TEXT -t text/plain --es android.intent.extra.PROCESS_TEXT "Deep_work_is_rare_and_valuable"
 shot askmargin

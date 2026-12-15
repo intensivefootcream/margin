@@ -166,7 +166,7 @@ public class TourActivity extends Activity {
                 SettingsActivity.open(this, "ai");
                 break;
             case "gestures":
-                SettingsActivity.open(this, "screen");
+                SettingsActivity.open(this, "gestures");
                 break;
             default:
                 RoleManager rm = getSystemService(RoleManager.class);

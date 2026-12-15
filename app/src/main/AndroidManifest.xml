@@ -4,6 +4,8 @@
 
     <!-- Only used when you ask the AI something, and only to the provider you chose. -->
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Lets a swipe down pull Android's notifications or quick settings down. -->
+    <uses-permission android:name="android.permission.EXPAND_STATUS_BAR" />
     <!-- Shows "Wi-Fi" or "Offline" next to the battery on Home. -->
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <!-- Optional: "minutes read / written today". You switch it on in system settings. -->
@@ -149,20 +151,21 @@
             </intent-filter>
         </activity>
 
-        <!-- Optional "Margin gestures" helper: lets a gesture lock the tablet or open notifications.
-             Off until you switch it on in Android's accessibility settings. Reads nothing on screen. -->
-        <service
-            android:name=".Helper"
-            android:exported="false"
-            android:label="@string/helper_label"
-            android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
-            <intent-filter>
-                <action android:name="android.accessibilityservice.AccessibilityService" />
-            </intent-filter>
+        <!-- Optional screen lock for the double-tap gesture: a device admin with one power,
+             locking the screen. Off until you switch it on. -->
+        <receiver
+            android:name=".LockAdmin"
+            android:exported="true"
+            android:label="@string/lock_label"
+            android:description="@string/lock_desc"
+            android:permission="android.permission.BIND_DEVICE_ADMIN">
             <meta-data
-                android:name="android.accessibilityservice"
-                android:resource="@xml/helper" />
-        </service>
+                android:name="android.app.device_admin"
+                android:resource="@xml/lock_admin" />
+            <intent-filter>
+                <action android:name="android.app.action.DEVICE_ADMIN_ENABLED" />
+            </intent-filter>
+        </receiver>
 
         <receiver
             android:name=".FocusReceiver"

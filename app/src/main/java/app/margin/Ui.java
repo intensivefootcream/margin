@@ -59,8 +59,8 @@ final class Ui {
         clay = "clay".equals(theme);
         mono = "mono".equals(theme);
         if (clay) {
-            // Warm cream canvas, warm ink, coral accent.
-            bg = ink ? 0xFF181715 : 0xFFFAF9F5;
+            // White canvas, warm cream cards, warm ink, coral accent.
+            bg = ink ? 0xFF181715 : 0xFFFFFFFF;
             fg = ink ? 0xFFFAF9F5 : 0xFF141413;
             muted = ink ? 0xFFA09D96 : 0xFF6C6A64;
             soft = ink ? 0xFF252320 : 0xFFEFE9DE;

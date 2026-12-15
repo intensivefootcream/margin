@@ -1,6 +1,7 @@
 package app.margin;
 
-import android.accessibilityservice.AccessibilityService;
+import android.annotation.SuppressLint;
+import android.app.admin.DevicePolicyManager;
 import android.app.Activity;
 import android.content.ComponentName;
 import android.content.Context;
@@ -64,7 +65,7 @@ final class Gestures {
     }
 
     // The actions.
-    static final String[] ACTIONS = {"none", "lock", "clean", "notifications", "quick", "recents", "screenshot",
+    static final String[] ACTIONS = {"none", "lock", "clean", "notifications", "quick",
             "handwrite", "notebook", "task", "note", "home", "read", "write", "focus", "ask", "apps", "settings"};
 
     static String label(Context c, String a) {
@@ -92,49 +93,49 @@ final class Gestures {
         }
     }
 
-    /** Actions Android only lets an accessibility service do. */
-    static boolean needsHelper(String a) {
-        switch (a) {
-            case "lock": case "notifications": case "quick": case "recents": case "screenshot": return true;
-            default: return false;
-        }
-    }
+    /** Locking needs Margin's screen-lock permission (a device admin that can only lock). */
+    static boolean needsHelper(String a) { return "lock".equals(a); }
 
     static String action(Context c, String g) {
-        return Store.prefs(c).getString("gesture_" + g, defaultAction(g));
+        String a = Store.prefs(c).getString("gesture_" + g, defaultAction(g));
+        // Recent apps and screenshots needed the accessibility helper, which is gone.
+        if ("recents".equals(a) || "screenshot".equals(a)) return "none";
+        return a;
     }
 
     static void set(Context c, String g, String a) {
         Store.prefs(c).edit().putString("gesture_" + g, a).apply();
     }
 
-    /** Any gesture set to something that needs the helper? */
+    /** Any gesture set to lock the tablet? */
     static boolean helperWanted(Context c) {
         for (String g : ALL) if (needsHelper(action(c, g))) return true;
         return false;
     }
 
-    // ---- the helper (an accessibility service that only presses system buttons) ----
+    // ---- screen lock: a device admin with one power, "lock the screen" ---------------
+
+    static ComponentName admin(Context c) { return new ComponentName(c, LockAdmin.class); }
 
     static boolean helperOn(Context c) {
-        if (Helper.running != null) return true;
-        String on = Settings.Secure.getString(c.getContentResolver(), Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES);
-        if (on == null) return false;
-        String me = new ComponentName(c, Helper.class).flattenToString();
-        String shortMe = new ComponentName(c, Helper.class).flattenToShortString();
-        for (String s : on.split(":")) if (s.equalsIgnoreCase(me) || s.equalsIgnoreCase(shortMe)) return true;
-        return false;
+        DevicePolicyManager dpm = c.getSystemService(DevicePolicyManager.class);
+        return dpm != null && dpm.isAdminActive(admin(c));
     }
 
-    /** Opens Android's page for the helper (or the accessibility list, where that page can't be opened). */
+    /** Asks Android to let Margin lock the screen (or shows where to switch it off). */
     static void openHelperSettings(Activity a) {
-        try {
-            Intent i = new Intent("android.settings.ACCESSIBILITY_DETAILS_SETTINGS")
-                    .putExtra(Intent.EXTRA_COMPONENT_NAME, new ComponentName(a, Helper.class).flattenToString());
-            a.startActivity(i);
+        if (helperOn(a)) {
+            try { a.startActivity(new Intent().setClassName("com.android.settings", "com.android.settings.DeviceAdminSettings")); return; }
+            catch (Exception ignored) {}
+            try { a.startActivity(new Intent(Settings.ACTION_SECURITY_SETTINGS)); } catch (Exception ignored) {}
             return;
+        }
+        try {
+            a.startActivity(new Intent(DevicePolicyManager.ACTION_ADD_DEVICE_ADMIN)
+                    .putExtra(DevicePolicyManager.EXTRA_DEVICE_ADMIN, admin(a))
+                    .putExtra(DevicePolicyManager.EXTRA_ADD_EXPLANATION,
+                            "Lets a double-tap on Margin lock the screen. Margin can do nothing else with this."));
         } catch (Exception ignored) {}
-        try { a.startActivity(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)); } catch (Exception ignored) {}
     }
 
     static void openAppInfo(Activity a) {
@@ -144,20 +145,31 @@ final class Gestures {
         } catch (Exception ignored) {}
     }
 
-    /** Presses a system button through the helper. False when the helper is off. */
-    static boolean system(String a) {
-        Helper h = Helper.running;
-        if (h == null) return false;
-        int act;
-        switch (a) {
-            case "lock": act = AccessibilityService.GLOBAL_ACTION_LOCK_SCREEN; break;
-            case "notifications": act = AccessibilityService.GLOBAL_ACTION_NOTIFICATIONS; break;
-            case "quick": act = AccessibilityService.GLOBAL_ACTION_QUICK_SETTINGS; break;
-            case "recents": act = AccessibilityService.GLOBAL_ACTION_RECENTS; break;
-            case "screenshot": act = AccessibilityService.GLOBAL_ACTION_TAKE_SCREENSHOT; break;
-            default: return false;
+    /** Locks the screen or pulls down a system panel. False when Android doesn't allow it. */
+    @SuppressLint("WrongConstant")
+    static boolean system(Context c, String a) {
+        try {
+            switch (a) {
+                case "lock": {
+                    if (!helperOn(c)) return false;
+                    c.getSystemService(DevicePolicyManager.class).lockNow();
+                    return true;
+                }
+                case "notifications":
+                case "quick": {
+                    // The same call launchers use to pull the shade down (needs EXPAND_STATUS_BAR).
+                    Object sb = c.getSystemService("statusbar");
+                    java.lang.reflect.Method m = sb.getClass().getMethod(
+                            "notifications".equals(a) ? "expandNotificationsPanel" : "expandSettingsPanel");
+                    m.invoke(sb);
+                    return true;
+                }
+                default:
+                    return false;
+            }
+        } catch (Throwable e) {
+            return false;
         }
-        return h.performGlobalAction(act);
     }
 
     // ---- watching touches -----------------------------------------------------
