@@ -302,7 +302,7 @@ public class MainActivity extends Activity {
         greet.setGravity(Gravity.CENTER_VERTICAL);
         int hour = Integer.parseInt(DateFormat.format("H", now).toString());
         int doodle = hour >= 5 && hour < 12 ? R.drawable.ic_sun : hour < 18 && hour >= 12 ? R.drawable.ic_cup : R.drawable.ic_moon;
-        String hello = hour >= 5 && hour < 12 ? "Good morning" : hour >= 12 && hour < 18 ? "Good afternoon" : "Good evening";
+        String hello = hour < 5 ? "Good night" : hour < 12 ? "Good morning" : hour < 18 ? "Good afternoon" : "Good evening";
         greet.addView(ui.icon(doodle, 18, ui.accent));
         greet.addView(ui.label("  " + DateFormat.format("EEEE", now) + " · " + hello), Ui.wrap());
         left.addView(greet, Ui.wrap());
