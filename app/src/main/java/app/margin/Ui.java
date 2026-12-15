@@ -35,30 +35,85 @@ final class Ui {
     final float density;
     final float scale;
     final boolean ink;
-    final int bg, fg, muted, soft, accent;
+    /** "paper" (default), "clay" (warm cream and coral) or "mono" (black and white, sharpest on e-ink). */
+    final String theme;
+    final boolean clay, mono;
+    /** bg/fg: page and ink. muted: quiet text. soft: pressed and selected fills. line: frames and rules
+     *  between rows. card: filled cards (Clay). cover/faint: paper covers and writing lines. */
+    final int bg, fg, muted, soft, accent, line, card, onAccent, cover, coverLine, faint;
+    /** Frames are drawn this much thicker (Monochrome), corners this much rounder. */
+    final float stroke, round;
     final Typeface serif, serifBold, serifItalic, sans, sansBold;
 
-    Ui(Context c) {
+    Ui(Context c) { this(c, null); }
+
+    /** With a theme name, draws in that theme whatever is chosen (for previews). */
+    Ui(Context c, String forceTheme) {
         this.c = c;
         SharedPreferences p = Store.prefs(c);
         density = c.getResources().getDisplayMetrics().density;
         scale = p.getFloat("textScale", 1f);
         ink = p.getBoolean("ink", false);
-        bg = ink ? Color.BLACK : Color.WHITE;
-        fg = ink ? Color.WHITE : Color.BLACK;
-        muted = ink ? 0xFFB0B0B0 : 0xFF4A4A4A;
-        soft = ink ? 0xFF2A2A2A : 0xFFE4E4E4;
-        String a = p.getString("accent", "red");
-        switch (a) {
-            case "blue": accent = ink ? 0xFF8FB4FF : 0xFF1D4E9E; break;
-            case "green": accent = ink ? 0xFF8FD19E : 0xFF2C6B3A; break;
-            case "none": accent = fg; break;
-            default: accent = ink ? 0xFFFF8A80 : 0xFFB3261E;
+        String t = forceTheme != null ? forceTheme : p.getString("theme", "paper");
+        theme = "clay".equals(t) || "mono".equals(t) ? t : "paper";
+        clay = "clay".equals(theme);
+        mono = "mono".equals(theme);
+        if (clay) {
+            // Warm cream canvas, warm ink, coral accent.
+            bg = ink ? 0xFF181715 : 0xFFFAF9F5;
+            fg = ink ? 0xFFFAF9F5 : 0xFF141413;
+            muted = ink ? 0xFFA09D96 : 0xFF6C6A64;
+            soft = ink ? 0xFF252320 : 0xFFEFE9DE;
+            line = ink ? 0xFF3A3733 : 0xFFDDD5C9;
+            card = ink ? 0xFF1F1E1B : 0xFFF5F0E8;
+            accent = ink ? 0xFFD98B70 : 0xFFCC785C;
+            onAccent = 0xFFFFFFFF;
+            cover = ink ? 0xFF252320 : 0xFFEFE9DE;
+            coverLine = ink ? 0xFF6C6A64 : 0xFFC9BFB0;
+            faint = ink ? 0xFF3A3733 : 0xFFDDD5C9;
+            stroke = 1f;
+            round = 1.2f;
+        } else if (mono) {
+            // Pure black and white, no greys for text: the crispest on black-and-white e-ink.
+            bg = ink ? Color.BLACK : Color.WHITE;
+            fg = ink ? Color.WHITE : Color.BLACK;
+            muted = ink ? 0xFFDDDDDD : 0xFF222222;
+            soft = ink ? 0xFF333333 : 0xFFCCCCCC;
+            line = fg;
+            card = bg;
+            accent = fg;
+            onAccent = bg;
+            cover = bg;
+            coverLine = fg;
+            faint = ink ? 0xFF777777 : 0xFF888888;
+            stroke = 1.6f;
+            round = 0.6f;
+        } else {
+            bg = ink ? Color.BLACK : Color.WHITE;
+            fg = ink ? Color.WHITE : Color.BLACK;
+            muted = ink ? 0xFFB0B0B0 : 0xFF4A4A4A;
+            soft = ink ? 0xFF2A2A2A : 0xFFE4E4E4;
+            line = muted;
+            card = bg;
+            String a = p.getString("accent", "red");
+            switch (a) {
+                case "blue": accent = ink ? 0xFF8FB4FF : 0xFF1D4E9E; break;
+                case "green": accent = ink ? 0xFF8FD19E : 0xFF2C6B3A; break;
+                case "none": accent = fg; break;
+                default: accent = ink ? 0xFFFF8A80 : 0xFFB3261E;
+            }
+            onAccent = 0xFFFFFFFF;
+            cover = ink ? 0xFF161616 : 0xFFF6F3EC;
+            coverLine = ink ? 0xFF5A5A5A : 0xFFB8B2A6;
+            faint = ink ? 0xFF3A3A3A : 0xFFCFC9BD;
+            stroke = 1f;
+            round = 1f;
         }
         serif = Typeface.create("serif", Typeface.NORMAL);
         serifBold = Typeface.create("serif", Typeface.BOLD);
         serifItalic = Typeface.create("serif", Typeface.ITALIC);
-        sans = Typeface.create("sans-serif", Typeface.NORMAL);
+        // Monochrome uses the medium weight for small text: thin strokes break up on e-ink.
+        sans = Typeface.create(mono ? "sans-serif-medium" : "sans-serif", Typeface.NORMAL);
         sansBold = Typeface.create("sans-serif-medium", Typeface.NORMAL);
     }
 
@@ -118,6 +173,7 @@ final class Ui {
         }
     }
 
+    /** The window's colour for dialogs and the clean-screen flash. */
     int dialogTheme() {
         return ink ? AlertDialog.THEME_DEVICE_DEFAULT_DARK : AlertDialog.THEME_DEVICE_DEFAULT_LIGHT;
     }
@@ -173,7 +229,7 @@ final class Ui {
                 ViewGroup.LayoutParams.WRAP_CONTENT));
         StateListDrawable st = new StateListDrawable();
         st.addState(new int[]{android.R.attr.state_pressed}, box(fg, 1f, soft, 18));
-        st.addState(new int[]{}, box(muted, 1f, bg, 18));
+        st.addState(new int[]{}, box(line, 1f, bg, 18));
         t.setBackground(st);
         t.setClickable(true);
         t.setFocusable(true);
@@ -188,7 +244,7 @@ final class Ui {
         f.addView(i, new FrameLayout.LayoutParams(dp(22), dp(22), android.view.Gravity.CENTER));
         StateListDrawable st = new StateListDrawable();
         st.addState(new int[]{android.R.attr.state_pressed}, box(fg, 1f, soft, 22));
-        st.addState(new int[]{}, box(muted, 1f, bg, 22));
+        st.addState(new int[]{}, box(line, 1f, bg, 22));
         f.setBackground(st);
         f.setContentDescription(description);
         f.setClickable(true);
@@ -232,8 +288,8 @@ final class Ui {
     GradientDrawable box(int stroke, float strokeDp, int fill, float radiusDp) {
         GradientDrawable g = new GradientDrawable();
         g.setColor(fill);
-        if (strokeDp > 0) g.setStroke(Math.max(1, dp(strokeDp)), stroke);
-        g.setCornerRadius(dp(radiusDp));
+        if (strokeDp > 0) g.setStroke(Math.max(1, dp(strokeDp * this.stroke)), stroke);
+        g.setCornerRadius(dp(radiusDp * round));
         return g;
     }
 
@@ -274,8 +330,8 @@ final class Ui {
         t.setMinHeight(dp(52 * Math.min(scale, 1.2f)));
         t.setPadding(dp(18), dp(10), dp(18), dp(10));
         StateListDrawable st = new StateListDrawable();
-        st.addState(new int[]{android.R.attr.state_pressed}, box(fg, 1.5f, soft, 6));
-        st.addState(new int[]{}, box(fg, 1.5f, bg, 6));
+        st.addState(new int[]{android.R.attr.state_pressed}, box(clay ? line : fg, clay ? 1f : 1.5f, soft, 6));
+        st.addState(new int[]{}, box(clay ? line : fg, clay ? 1f : 1.5f, clay ? card : bg, 6));
         t.setBackground(st);
         t.setClickable(true);
         t.setFocusable(true);
@@ -285,6 +341,21 @@ final class Ui {
 
     /** The main action on a screen: a heavier frame, not a black slab (calmer on e-ink). */
     TextView solid(CharSequence s, View.OnClickListener l) {
+        if (clay) {
+            // Clay's main action: a coral button with white words.
+            TextView t = text(s, 16.5f, sansBold, onAccent);
+            t.setGravity(Gravity.CENTER);
+            t.setMinHeight(dp(54 * Math.min(scale, 1.2f)));
+            t.setPadding(dp(18), dp(10), dp(18), dp(10));
+            StateListDrawable st = new StateListDrawable();
+            st.addState(new int[]{android.R.attr.state_pressed}, box(accent, 0, ink ? 0xFFB86A50 : 0xFFA9583E, 8));
+            st.addState(new int[]{}, box(accent, 0, accent, 8));
+            t.setBackground(st);
+            t.setClickable(true);
+            t.setFocusable(true);
+            t.setOnClickListener(l);
+            return t;
+        }
         TextView t = text(s, 16.5f, sansBold, fg);
         t.setGravity(Gravity.CENTER);
         t.setMinHeight(dp(54 * Math.min(scale, 1.2f)));
@@ -306,7 +377,7 @@ final class Ui {
         t.setMinHeight(dp(42));
         t.setMinWidth(dp(54));
         t.setPadding(dp(14), dp(6), dp(14), dp(6));
-        t.setBackground(selected ? box(fg, 2f, soft, 21) : box(muted, 1f, bg, 21));
+        t.setBackground(selected ? box(clay ? accent : fg, 2f, soft, 21) : box(line, 1f, bg, 21));
         t.setClickable(true);
         t.setOnClickListener(l);
         return t;
@@ -319,7 +390,7 @@ final class Ui {
         e.setHintTextColor(muted);
         e.setTypeface(serif);
         e.setTextSize(TypedValue.COMPLEX_UNIT_SP, 18 * scale);
-        e.setBackground(box(muted, 1f, bg, 8));
+        e.setBackground(box(line, 1f, bg, 8));
         e.setPadding(dp(14), dp(12), dp(14), dp(12));
         if (multiLine) {
             e.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_MULTI_LINE
@@ -449,7 +520,7 @@ final class Ui {
         if (root == null) return;
         root.addView(flash, new ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.MATCH_PARENT));
-        flash.postDelayed(() -> flash.setBackgroundColor(Color.WHITE), 160);
+        flash.postDelayed(() -> flash.setBackgroundColor(new Ui(a).bg), 160);
         flash.postDelayed(() -> root.removeView(flash), 320);
     }
 }

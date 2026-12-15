@@ -130,9 +130,9 @@ final class PenJournal {
             this.ui = ui;
             pen = Ink.pen(ui, ui.fg, 2.2f);
             faint = new Paint(Paint.ANTI_ALIAS_FLAG);
-            faint.setColor(ui.ink ? 0xFF3A3A3A : 0xFFCFC9BD);
+            faint.setColor(ui.faint);
             dot = new Paint(Paint.ANTI_ALIAS_FLAG);
-            dot.setColor(ui.ink ? 0xFF555555 : 0xFFB5AFA3);
+            dot.setColor(ui.mono ? ui.fg : ui.coverLine);
             prompt = new TextPaint(Paint.ANTI_ALIAS_FLAG);
             prompt.setTypeface(ui.serifItalic);
             prompt.setColor(ui.muted);

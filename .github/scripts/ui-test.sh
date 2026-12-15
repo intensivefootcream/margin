@@ -53,6 +53,28 @@ adb shell input keyevent KEYCODE_BACK
 adb shell am start -n app.margin/.MainActivity --es tab home --es open settings --es section tasks
 shot settingstasks
 adb shell input keyevent KEYCODE_BACK
+for pg in 0 1 2 5; do
+  adb shell am start -n app.margin/.MainActivity --es tab home --es open tour --ei page $pg
+  shot tour$pg
+  adb shell input keyevent KEYCODE_BACK
+done
+adb shell am start -n app.margin/.MainActivity --es tab home --es open settings --es section ai
+shot settingsai
+adb shell input keyevent KEYCODE_BACK
+adb shell am start -n app.margin/.MainActivity --es tab home --es open settings --es section look
+shot settingslook
+adb shell input keyevent KEYCODE_BACK
+for th in clay mono; do
+  adb shell am start -n app.margin/.MainActivity --es tab home --es theme $th
+  shot home$th
+  adb shell am start -n app.margin/.MainActivity --es tab home --es open settings --es section look
+  shot look$th
+  adb shell input keyevent KEYCODE_BACK
+done
+adb shell am start -n app.margin/.MainActivity --es tab focus --es theme clay
+shot focusclay
+adb shell am start -n app.margin/.MainActivity --es tab home --es theme paper
+sleep 2
 adb shell am start -n app.margin/.AskActivity -a android.intent.action.PROCESS_TEXT -t text/plain --es android.intent.extra.PROCESS_TEXT "Deep_work_is_rare_and_valuable"
 shot askmargin
 adb shell input keyevent KEYCODE_BACK

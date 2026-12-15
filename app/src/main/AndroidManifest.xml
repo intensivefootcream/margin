@@ -124,6 +124,12 @@
             </intent-filter>
         </activity>
 
+        <activity
+            android:name=".TourActivity"
+            android:exported="false"
+            android:resizeableActivity="true"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize" />
+
         <!-- Receives the answer of a Google Tasks or Microsoft To Do sign-in from the browser. -->
         <activity
             android:name=".AuthActivity"

@@ -69,13 +69,18 @@ final class Ai {
         switch (p) {
             case CLAUDE: return "claude-opus-5-5";
             case OPENAI: return "gpt-6-luna";
-            case GEMINI: return "gemini-flash-latest";
+            case GEMINI: return "gemini-flash-lite-latest";
             case OPENROUTER: return "anthropic/claude-opus-5-5";
             default: return "llama3.2";
         }
     }
 
-    static String provider(Context c) { return Store.prefs(c).getString("aiProvider", CLAUDE); }
+    /** The chosen provider; before any choice, Gemini (free to start) unless a Claude key is already saved. */
+    static String provider(Context c) {
+        String p = Store.prefs(c).getString("aiProvider", null);
+        if (p != null) return p;
+        return Secret.has(c, "key_" + CLAUDE) ? CLAUDE : GEMINI;
+    }
 
     static String model(Context c, String p) {
         String m = Store.prefs(c).getString("aiModel_" + p, "");

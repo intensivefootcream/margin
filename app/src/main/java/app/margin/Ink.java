@@ -198,7 +198,7 @@ final class Ink {
             rule = new Paint();
             rule.setColor(ui.muted);
             rule.setStrokeWidth(Math.max(1, ui.dp(0.7f)));
-            setBackground(ui.box(ui.muted, 1, ui.bg, 10));
+            setBackground(ui.box(ui.line, 1, ui.bg, 10));
             float d = ui.dp(1);
             for (float[] s : parse(existing)) {
                 float[] px = new float[s.length];

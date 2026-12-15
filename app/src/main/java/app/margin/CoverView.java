@@ -67,7 +67,7 @@ final class CoverView extends View {
             c.restore();
         } else {
             paint.setStyle(Paint.Style.FILL);
-            paint.setColor(ui.ink ? 0xFF161616 : 0xFFF6F3EC);
+            paint.setColor(ui.cover);
             c.drawRoundRect(box, r, r, paint);
             // A margin rule, like the app icon.
             paint.setColor(ui.accent);
@@ -75,7 +75,7 @@ final class CoverView extends View {
             int pad = (int) (w * 0.24f);
             if (w < ui.dp(64)) {
                 // Too small for words: a few ruled lines, like a fresh notebook page.
-                paint.setColor(ui.ink ? 0xFF5A5A5A : 0xFFB8B2A6);
+                paint.setColor(ui.coverLine);
                 float lh = Math.max(1, ui.dp(1));
                 for (int i = 0; i < 4; i++) {
                     float y = h * (0.22f + i * 0.12f);

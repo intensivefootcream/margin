@@ -65,7 +65,7 @@ public class PenJournalActivity extends Activity {
         col.addView(bar, Ui.fill());
 
         view = new PenJournal.Page(this, ui);
-        view.setBackground(ui.box(ui.muted, 1f, ui.bg, 10));
+        view.setBackground(ui.box(ui.line, 1f, ui.bg, 10));
         view.setListener(new PenJournal.Page.Listener() {
             @Override public void changed() { dirty = true; }
             @Override public void swipe(int dir) { turn(dir); }

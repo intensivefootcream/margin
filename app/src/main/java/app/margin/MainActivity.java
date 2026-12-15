@@ -110,17 +110,24 @@ public class MainActivity extends Activity {
                     });
         }
         handleExtras(getIntent());
+        // First time: a short tour of what's where.
+        if (b == null && TourActivity.due(this)) TourActivity.open(this);
     }
 
     /** "tab" opens a page directly (used by tests and shortcuts); "demo" fills sample data in debug builds. */
     private void handleExtras(Intent i) {
         if (i == null) return;
         if (BuildConfig.DEBUG && i.getBooleanExtra("demo", false)) Demo.fill(this);
+        if (BuildConfig.DEBUG && i.getStringExtra("theme") != null) {
+            Store.prefs(this).edit().putString("theme", i.getStringExtra("theme")).apply();
+            i.removeExtra("theme");
+        }
         String t = i.getStringExtra("tab");
         if (t != null) for (String x : TABS) if (x.equals(t)) tab = t;
         String open = i.getStringExtra("open");
         if ("settings".equals(open)) SettingsActivity.open(this, i.getStringExtra("section"));
         else if ("journal".equals(open)) NoteActivity.journal(this);
+        else if ("tour".equals(open)) TourActivity.open(this, i.getIntExtra("page", 0));
         else if ("handpad".equals(open) && BuildConfig.DEBUG) {
             handDialog("New task", "What needs doing?", "", Demo.INK_PAD, (text, ink) -> { Store.addTask(this, text, ink); render(); });
         }
@@ -316,7 +323,13 @@ public class MainActivity extends Activity {
         String hello = hour < 5 ? "Good night" : hour < 12 ? "Good morning" : hour < 18 ? "Good afternoon" : "Good evening";
         greet.addView(ui.icon(doodle, 18, ui.accent));
         greet.addView(ui.label("  " + DateFormat.format("EEEE", now) + " · " + hello), Ui.weight(1));
-        greet.addView(ui.iconButton(R.drawable.ic_gear, "Margin settings", v -> SettingsActivity.open(this, null)), Ui.wrap());
+        // Settings: a quiet gear on the greeting line, no frame (a big touch area all the same).
+        FrameLayout gear = new FrameLayout(this);
+        gear.addView(ui.icon(R.drawable.ic_gear, 20, ui.muted), new FrameLayout.LayoutParams(ui.dp(20), ui.dp(20), Gravity.CENTER));
+        gear.setContentDescription("Margin settings");
+        ui.press(gear, null);
+        gear.setOnClickListener(v -> SettingsActivity.open(this, null));
+        greet.addView(gear, ui.margins(new LinearLayout.LayoutParams(ui.dp(44), ui.dp(36)), 0, 0, -10, 0));
         greet.setPadding(0, ui.dp(20), 0, 0);
         col.addView(greet, Ui.fill());
         TextView date = ui.title(DateFormat.format("d MMMM", now));
@@ -567,7 +580,7 @@ public class MainActivity extends Activity {
         LinearLayout c = ui.col();
         c.setGravity(Gravity.CENTER);
         c.setPadding(0, ui.dp(14), 0, ui.dp(12));
-        ui.press(c, ui.box(ui.fg, 1.3f, ui.bg, 12));
+        ui.press(c, ui.box(ui.clay ? ui.line : ui.fg, ui.clay ? 1f : 1.3f, ui.card, 12));
         c.addView(ui.icon(icon, 24, ui.fg));
         TextView t = ui.text(label, 15, ui.sans, ui.fg);
         t.setGravity(Gravity.CENTER);
@@ -1085,7 +1098,7 @@ public class MainActivity extends Activity {
         String notesLabel = Apps.roleLabel(this, Apps.NOTES);
         LinearLayout big = ui.row();
         big.setPadding(ui.dp(22), ui.dp(22), ui.dp(22), ui.dp(22));
-        ui.press(big, ui.box(ui.fg, 1.5f, ui.bg, 12));
+        ui.press(big, ui.box(ui.clay ? ui.line : ui.fg, ui.clay ? 1f : 1.5f, ui.card, 12));
         big.addView(ui.icon(R.drawable.ic_nav_write, 40, ui.fg));
         LinearLayout bt = ui.col();
         bt.setPadding(ui.dp(20), 0, 0, 0);
@@ -1108,7 +1121,7 @@ public class MainActivity extends Activity {
             ui.add(col, ui.meta("Typed notes, your journal and highlights you save from any app appear here."), 24);
             return col;
         }
-        ui.add(col, ui.label("Typed"), 30);
+        ui.add(col, ui.label("Your notes"), 30);
         ui.add(col, ui.rule(1), 8);
         Pager<JSONObject> p = new Pager<>(this, ui, 74);
         pager = p;
@@ -1121,7 +1134,7 @@ public class MainActivity extends Activity {
     private View card(int icon, String title, String sub, View.OnClickListener l) {
         LinearLayout c = ui.row();
         c.setPadding(ui.dp(16), ui.dp(16), ui.dp(16), ui.dp(16));
-        ui.press(c, ui.box(ui.muted, 1f, ui.bg, 12));
+        ui.press(c, ui.box(ui.line, 1f, ui.card, 12));
         c.addView(ui.icon(icon, 28, ui.fg));
         LinearLayout t = ui.col();
         t.setPadding(ui.dp(14), 0, 0, 0);
@@ -1220,7 +1233,7 @@ public class MainActivity extends Activity {
             LinearLayout c = ui.col();
             c.setGravity(Gravity.CENTER);
             c.setPadding(ui.dp(8), ui.dp(18), ui.dp(8), ui.dp(16));
-            c.setBackground(on ? ui.box(ui.fg, 2f, ui.soft, 12) : ui.box(ui.muted, 1f, ui.bg, 12));
+            c.setBackground(on ? ui.box(ui.clay ? ui.accent : ui.fg, 2f, ui.soft, 12) : ui.box(ui.line, 1f, ui.card, 12));
             c.addView(ui.icon((Integer) ks[i][2], 30, on ? ui.fg : ui.muted));
             TextView l = ui.text((String) ks[i][1], 16, on ? ui.sansBold : ui.sans, on ? ui.fg : ui.muted);
             l.setSingleLine(true);
@@ -1234,7 +1247,7 @@ public class MainActivity extends Activity {
             });
             kinds.addView(c, ui.margins(Ui.weight(1), i == 0 ? 0 : 6, 0, i == ks.length - 1 ? 0 : 6, 0));
         }
-        ui.flex(col, 24);
+        ui.flex(col, 56);
         ui.add(col, kinds, 6);
 
         LinearLayout mins = ui.row();
@@ -1243,11 +1256,13 @@ public class MainActivity extends Activity {
             mins.addView(ui.chip(m + "", m == focusMinutes, v -> { focusMinutes = m; render(); }),
                     ui.margins(Ui.wrap(), 4, 0, 4, 0));
         }
+        ui.flex(col, 40);
         ui.add(col, mins, 22);
         TextView mm = ui.meta("minutes");
         mm.setGravity(Gravity.CENTER);
         ui.add(col, mm, 4);
 
+        ui.flex(col, 32);
         ui.add(col, ui.solid("Start", v -> startFocus()), 22);
 
         boolean dnd = sp.getBoolean("focusDnd", false) && Focus.dndAllowed(this);
@@ -1268,13 +1283,14 @@ public class MainActivity extends Activity {
         ui.add(col, dn, 12);
 
         // Today and the week, as pictures.
-        ui.flex(col, 48);
+        ui.flex(col, 110);
         ui.add(col, ui.label("Progress today"), 30);
         ui.add(col, ui.rule(1), 8);
         ui.add(col, today(), 14);
-        ui.flex(col, 48);
+        ui.flex(col, 110);
         ui.add(col, ui.label("Last 7 days, minutes of focus"), 30);
         ui.add(col, weekBars(Focus.week(this)), 12);
+        ui.flex(col, 60);
         return sv;
     }
 
@@ -1316,7 +1332,7 @@ public class MainActivity extends Activity {
         top.addView(ui.meta("  / " + goal + " min"));
         m.addView(top);
         LinearLayout bar = ui.row();
-        bar.setBackground(ui.box(ui.muted, 1, ui.bg, 4));
+        bar.setBackground(ui.box(ui.line, 1, ui.bg, 4));
         bar.setPadding(ui.dp(2), ui.dp(2), ui.dp(2), ui.dp(2));
         float frac = goal <= 0 ? 0 : Math.min(1f, value / (float) goal);
         View fill = new View(this);
@@ -1382,6 +1398,8 @@ public class MainActivity extends Activity {
         col.addView(header("Ask", who), Ui.fill());
 
         if (!Ai.ready(this)) {
+            ui.flex(col, 60);
+            ui.add(col, ui.icon(R.drawable.ic_nav_ask, 40, ui.accent), 8);
             ui.add(col, ui.body("Margin's AI plans your day, tidies your notes, explains what you're "
                     + "reading and helps you reflect. It uses your own account with the provider you choose."), 8);
             ui.add(col, ui.solid("Set up AI", v -> SettingsActivity.open(this, "ai")), 22);
@@ -1389,6 +1407,7 @@ public class MainActivity extends Activity {
                     + "is encrypted on this tablet and only ever sent to that provider."), 12);
             ui.add(col, ui.meta("Tip: select text in any app and choose “Ask Margin” to explain, summarise "
                     + "or save it."), 18);
+            ui.flex(col, 400);
             return col;
         }
 
@@ -1409,6 +1428,18 @@ public class MainActivity extends Activity {
         final ScrollView sv = ui.scroll();
         LinearLayout talk = ui.col();
         sv.addView(talk);
+        if (chat.isEmpty()) {
+            // A quiet middle instead of an empty page.
+            ui.flex(talk, 400);
+            LinearLayout hint = ui.col();
+            hint.setGravity(Gravity.CENTER_HORIZONTAL);
+            hint.addView(ui.icon(R.drawable.ic_nav_ask, 34, ui.accent));
+            TextView ht = ui.text("Ask about your day, a book or an idea.", 19, ui.serifItalic, ui.muted);
+            ht.setGravity(Gravity.CENTER);
+            hint.addView(ht, ui.margins(Ui.wrap(), 0, 12, 0, 0));
+            ui.add(talk, hint, 0);
+            ui.flex(talk, 400);
+        }
         for (String[] m : chat) {
             boolean me = "user".equals(m[0]);
             ui.add(talk, ui.label(me ? "You" : "Margin"), 14);

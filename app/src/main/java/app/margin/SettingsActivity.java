@@ -10,6 +10,7 @@ import android.provider.Settings;
 import android.text.InputType;
 import android.view.Gravity;
 import android.view.View;
+import android.view.ViewGroup;
 import android.widget.EditText;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
@@ -100,10 +101,10 @@ public class SettingsActivity extends Activity {
         ui.add(col, ui.body(isHome ? "Margin is your home screen." : "Margin isn't your home screen yet."), 6);
         if (!isHome) {
             ui.add(col, ui.solid("Make Margin my home screen", v -> askForHome()), 10);
-            ui.add(col, ui.meta("If your tablet doesn't offer the choice, connect it to a computer and run:\n"
+            ui.add(col, helpText("If your tablet doesn't offer the choice, connect it to a computer and run:\n"
                     + "adb shell cmd package set-home-activity app.margin/.MainActivity"), 8);
         }
-        ui.add(col, ui.meta("Boox may put apps it thinks are unused to sleep, which hides them from other "
+        ui.add(col, helpText("Boox may put apps it thinks are unused to sleep, which hides them from other "
                 + "launchers. In the Boox app list, set the apps you use to never freeze."), 8);
         ui.add(col, toggle("Hide Android's button bar", "hideNavBar", Ui.buttonNavigation(this),
                 "Margin's tab bar takes the bottom. Swipe up from the bottom edge to show Back, Home and Recents."), 14);
@@ -123,39 +124,41 @@ public class SettingsActivity extends Activity {
                 rebuild();
             }).show();
         }), 4);
-        ui.add(col, ui.meta(PenJournal.about(tpl)), 0);
+        ui.add(col, helpText(PenJournal.about(tpl)), 0);
         ui.add(col, toggle("Show Schedule on Home", "showCalendar", true,
                 "Today's events from the calendars on this tablet. Only your AI sees them, for the day summary and Plan my day."), 4);
 
         // Look.
         section(col, "look", "Look");
-        boolean ink = p.getBoolean("ink", false);
-        col.addView(chips(new String[]{"Paper", "Ink (dark)"}, ink ? 1 : 0,
-                i -> { p.edit().putBoolean("ink", i == 1).apply(); rebuild(); }), topMargin(10));
-        ui.add(col, ui.meta("Text size"), 14);
+        ui.add(col, helpText("Theme"), 4);
+        ui.add(col, themes(), 8);
+        ui.add(col, toggle("Dark pages", "ink", false, "White on black. Easier at night, and on some screens."), 8);
+        ui.add(col, helpText("Text size"), 14);
         float sc = p.getFloat("textScale", 1f);
         col.addView(chips(new String[]{"Normal", "Large", "Larger"}, sc > 1.25f ? 2 : sc > 1.05f ? 1 : 0,
                 i -> { p.edit().putFloat("textScale", i == 2 ? 1.3f : i == 1 ? 1.15f : 1f).apply(); rebuild(); }), topMargin(6));
-        ui.add(col, ui.meta("Accent (shows in colour on Kaleido screens, grey on black-and-white ones)"), 14);
-        String[] acc = {"red", "blue", "green", "none"};
-        String a = p.getString("accent", "red");
-        int ai = 0;
-        for (int i = 0; i < acc.length; i++) if (acc[i].equals(a)) ai = i;
-        col.addView(chips(new String[]{"Red", "Blue", "Green", "Black"}, ai,
-                i -> { p.edit().putString("accent", acc[i]).apply(); rebuild(); }), topMargin(6));
+        if (!ui.clay && !ui.mono) {
+            ui.add(col, helpText("Accent (shows in colour on Kaleido screens, grey on black-and-white ones)"), 14);
+            String[] acc = {"red", "blue", "green", "none"};
+            String a = p.getString("accent", "red");
+            int ai = 0;
+            for (int i = 0; i < acc.length; i++) if (acc[i].equals(a)) ai = i;
+            col.addView(chips(new String[]{"Red", "Blue", "Green", "Black"}, ai,
+                    i -> { p.edit().putString("accent", acc[i]).apply(); rebuild(); }), topMargin(6));
+        }
         ui.add(col, toggle("Colour app icons", "colorIcons", false, "Off keeps icons in calm greys."), 14);
         ui.add(col, toggle("Clean the screen when changing pages", "cleanOnPage", false,
                 "A short black flash that clears e-ink ghosting. You can also tap any page title."), 14);
 
         // Apps for each role.
         section(col, "apps", "Your apps");
-        ui.add(col, ui.meta("Margin uses Boox's own apps when it finds them. Tap to choose another."), 4);
+        ui.add(col, helpText("Margin uses Boox's own apps when it finds them. Tap to choose another."), 4);
         for (String role : Apps.ROLES) {
             ui.add(col, valueRow(Apps.roleName(role), Apps.roleLabel(this, role), v -> pickRole(role)), 4);
         }
         if (Boox.isBoox(this)) {
             ui.add(col, valueRow("Find Boox screens", "Notes, Library…", v -> booxScreens()), 8);
-            ui.add(col, ui.meta("Boox keeps Notes and Library inside its own home app. If Handwrite or Library "
+            ui.add(col, helpText("Boox keeps Notes and Library inside its own home app. If Handwrite or Library "
                     + "doesn't open the right screen, try the ones listed here and pick the one that works."), 2);
         }
 
@@ -177,10 +180,10 @@ public class SettingsActivity extends Activity {
 
         // Goals and activity.
         section(col, "goals", "Daily goals");
-        ui.add(col, ui.meta("Reading, minutes a day"), 4);
+        ui.add(col, helpText("Reading, minutes a day"), 4);
         int[] rg = {15, 30, 45, 60, 90};
         col.addView(numberChips(rg, p.getInt("goalRead", 30), v -> { p.edit().putInt("goalRead", v).apply(); rebuild(); }), topMargin(6));
-        ui.add(col, ui.meta("Writing, minutes a day"), 14);
+        ui.add(col, helpText("Writing, minutes a day"), 14);
         int[] wg = {10, 15, 30, 45, 60};
         col.addView(numberChips(wg, p.getInt("goalWrite", 15), v -> { p.edit().putInt("goalWrite", v).apply(); rebuild(); }), topMargin(6));
         boolean usage = Usage.allowed(this);
@@ -188,7 +191,7 @@ public class SettingsActivity extends Activity {
             try { startActivity(Usage.settingsIntent(this)); }
             catch (Exception e) { startActivity(new Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS)); }
         }), 14);
-        ui.add(col, ui.meta("Uses Android's Usage access to add up time in reading apps (like NeoReader) and "
+        ui.add(col, helpText("Uses Android's Usage access to add up time in reading apps (like NeoReader) and "
                 + "writing apps (like Boox Notes). Without it, Home shows focus time only. Nothing leaves the tablet. "
                 + "Long-press any app in Apps to say whether it counts as reading or writing."), 4);
 
@@ -213,17 +216,17 @@ public class SettingsActivity extends Activity {
         // Tasks from Google Tasks and Microsoft To Do (once this copy can sign in).
         if (TaskSync.available(this)) {
             section(col, "tasks", "Tasks");
-            ui.add(col, ui.meta("Show tasks from Google Tasks and Microsoft To Do with Margin's own, in one list on Home. "
+            ui.add(col, helpText("Show tasks from Google Tasks and Microsoft To Do with Margin's own, in one list on Home. "
                     + "Off until you add an account. Tasks go straight between this tablet and Google or Microsoft."), 4);
             for (org.json.JSONObject ta : TaskSync.accounts(this)) ui.add(col, accountCard(ta), 14);
             LinearLayout adds = ui.row();
             adds.addView(ui.button("+ Google Tasks", v -> addAccount(TaskSync.GOOGLE)), ui.margins(Ui.weight(1), 0, 0, 6, 0));
             adds.addView(ui.button("+ Microsoft To Do", v -> addAccount(TaskSync.MICROSOFT)), ui.margins(Ui.weight(1), 6, 0, 0, 0));
             ui.add(col, adds, 14);
-            ui.add(col, ui.meta("Add as many accounts as you like, even two from the same service."), 6);
+            ui.add(col, helpText("Add as many accounts as you like, even two from the same service."), 6);
             if (TaskSync.any(this)) {
                 ui.add(col, valueRow("New tasks go to", TaskSync.targetName(this), v -> pickTaskTarget()), 12);
-                ui.add(col, ui.meta("Typed tasks go there. Handwritten ones stay in Margin."), 0);
+                ui.add(col, helpText("Typed tasks go there. Handwritten ones stay in Margin."), 0);
                 ui.add(col, ui.button("Sync now", v -> {
                     Toast.makeText(this, "Syncing…", Toast.LENGTH_SHORT).show();
                     TaskSync.refresh(this, true, err -> runOnUiThread(() -> {
@@ -234,12 +237,12 @@ public class SettingsActivity extends Activity {
             }
             ui.add(col, valueRow("Sign-in app IDs", TaskSync.ownId(this, TaskSync.GOOGLE) || TaskSync.ownId(this, TaskSync.MICROSOFT)
                     ? "Your own" : "Built in", v -> appIdDialog()), 10);
-            ui.add(col, ui.meta("Optional: use your own Google or Microsoft app ID instead of Margin's."), 0);
+            ui.add(col, helpText("Optional: use your own Google or Microsoft app ID instead of Margin's."), 0);
         }
 
         // Sync notes to the user's own cloud.
         section(col, "sync", "Sync notes");
-        ui.add(col, ui.meta("Every time you save, Margin copies the note to places you own. Nothing goes through Margin."), 4);
+        ui.add(col, helpText("Every time you save, Margin copies the note to places you own. Nothing goes through Margin."), 4);
         String fname = Sync.folderName(this);
         ui.add(col, valueRow("Folder", fname == null ? "Off" : fname, v -> {
             if (fname == null) {
@@ -252,10 +255,10 @@ public class SettingsActivity extends Activity {
                         .setNegativeButton("Close", null).show();
             }
         }), 8);
-        ui.add(col, ui.meta("Each note as a Markdown file. Pick a folder your cloud app syncs (Boox Cloud, Dropbox, Drive, Syncthing…)."), 0);
+        ui.add(col, helpText("Each note as a Markdown file. Pick a folder your cloud app syncs (Boox Cloud, Dropbox, Drive, Syncthing…)."), 0);
         String nt = p.getString("notionTitle", null);
         ui.add(col, valueRow("Notion", Sync.notionOn(this) ? (nt != null ? nt : "On") : "Off", v -> notionDialog()), 8);
-        ui.add(col, ui.meta("Each note becomes a page inside a Notion page you choose."), 0);
+        ui.add(col, helpText("Each note becomes a page inside a Notion page you choose."), 0);
         ui.add(col, valueRow("Google Keep", "Send from a note", v -> ui.dialog().setTitle("Google Keep")
                 .setMessage("Google doesn't let apps sync with personal Keep accounts. In a note, tap More → Send to Keep or another app.")
                 .setPositiveButton("OK", null).show()), 8);
@@ -271,7 +274,7 @@ public class SettingsActivity extends Activity {
 
         // Backup.
         section(col, "backup", "Your data");
-        ui.add(col, ui.meta("Everything stays on this tablet. Keep a copy wherever you like."), 4);
+        ui.add(col, helpText("Everything stays on this tablet. Keep a copy wherever you like."), 4);
         LinearLayout r = ui.row();
         r.addView(ui.button("Export notes", v -> startActivityForResult(
                 Backup.createIntent("Margin notes.md", "text/markdown"), Backup.REQ_NOTES)), ui.margins(Ui.weight(1), 0, 0, 6, 0));
@@ -281,15 +284,17 @@ public class SettingsActivity extends Activity {
         r.addView(ui.button("Restore", v -> startActivityForResult(Backup.openIntent(), Backup.REQ_IMPORT)),
                 ui.margins(Ui.weight(1), 6, 0, 0, 0));
         ui.add(col, r, 10);
-        ui.add(col, ui.meta("Backups never include your AI keys. Restoring adds notes and tasks to the ones you have."), 8);
+        ui.add(col, helpText("Backups never include your AI keys. Restoring adds notes and tasks to the ones you have."), 8);
 
         // About.
         section(col, "about", "About");
         ui.add(col, ui.body("Margin " + BuildConfig.VERSION_NAME + ". A quiet launcher for e-ink tablets: read more, "
                 + "write more, stay focused and organised."), 6);
-        ui.add(col, ui.meta("No accounts, no ads, no tracking. Notes, tasks and settings live only on this "
+        ui.add(col, helpText("No accounts, no ads, no tracking. Notes, tasks and settings live only on this "
                 + "tablet. The only data that leaves it is what you send to the AI provider you set up, "
                 + "directly and encrypted. Free and open source (MIT)."), 8);
+        ui.add(col, valueRow("Show the tour again", "6 pages", "What's where in Margin, with the first steps.",
+                v -> TourActivity.open(this)), 10);
         ui.add(col, ui.link("github.com/intensivefootcream/margin", v -> {
             try { startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/intensivefootcream/margin"))); }
             catch (Exception ignored) {}
@@ -307,6 +312,7 @@ public class SettingsActivity extends Activity {
         String name = names.get(jumpTo);
         if (name != null) pageTitle.setText(name);
         col.addView(ui.space(8), 1);
+        tidy(col);
         setContentView(ui.page(sv, 680));
     }
 
@@ -315,7 +321,8 @@ public class SettingsActivity extends Activity {
         String ai = Ai.ready(this) ? Ai.name(Ai.provider(this)) : "Not set up";
         String sync = Sync.notionOn(this) && Sync.folder(this) != null ? "Notion and a folder"
                 : Sync.notionOn(this) ? "Notion" : Sync.folder(this) != null ? "Folder: " + Sync.folderName(this) : "Off";
-        String look = (p.getBoolean("ink", false) ? "Ink" : "Paper") + " · " + accentName();
+        String look = (ui.clay ? "Clay" : ui.mono ? "Monochrome" : "Paper · " + accentName())
+                + (p.getBoolean("ink", false) ? " · dark" : "");
         Object[] tasksRow = {"tasks", "Tasks", R.drawable.ic_tasks, taskSub()};
         Object[][][] groups = {
                 {{"home", "Home screen", R.drawable.ic_home_cfg, "Day summary, handwriting, journal, schedule"},
@@ -332,7 +339,7 @@ public class SettingsActivity extends Activity {
         };
         for (Object[][] g : groups) {
             LinearLayout card = ui.col();
-            card.setBackground(ui.box(ui.muted, 1f, ui.bg, 14));
+            card.setBackground(ui.box(ui.line, 1f, ui.card, 14));
             card.setPadding(ui.dp(4), ui.dp(4), ui.dp(4), ui.dp(4));
             for (int i = 0; i < g.length; i++) {
                 Object[] it = g[i];
@@ -384,24 +391,18 @@ public class SettingsActivity extends Activity {
 
     private void aiSection(LinearLayout col) {
         section(col, "ai", "AI");
-        ui.add(col, ui.meta("Bring your own key. Margin talks to the provider directly; there is no Margin "
+        ui.add(col, helpText("Bring your own key. Margin talks to the provider directly; there is no Margin "
                 + "server. You pay the provider for what you use (usually cents a day)."), 4);
         ui.add(col, toggle("Read my handwriting", "aiHandwriting", true,
                 "Handwritten tasks, intentions and journal pages are sent to your AI as pictures and come back as text, "
                 + "so the summary, Plan my day and search can use them."), 10);
-        String[] names = {"Claude", "OpenAI", "Gemini", "OpenRouter", "Other"};
-        int sel = 0;
-        for (int i = 0; i < Ai.PROVIDERS.length; i++) if (Ai.PROVIDERS[i].equals(aiProvider)) sel = i;
-        col.addView(chips(names, sel, i -> {
-            aiProvider = Ai.PROVIDERS[i];
-            p.edit().putString("aiProvider", aiProvider).apply();
-            rebuild();
-        }), topMargin(10));
+        ui.add(col, helpText("Choose a provider"), 14);
+        ui.add(col, providerTable(), 8);
         String pv = aiProvider;
-        ui.add(col, ui.heading(Ai.name(pv)), 14);
+        ui.add(col, helpText("Set up " + Ai.name(pv) + ":  ① Get a key   ② Paste it   ③ Test"), 18);
 
         if (Ai.CUSTOM.equals(pv)) {
-            ui.add(col, ui.meta("Any server that speaks the OpenAI chat format: Ollama, LM Studio, llama.cpp, "
+            ui.add(col, helpText("Any server that speaks the OpenAI chat format: Ollama, LM Studio, llama.cpp, "
                     + "Mistral, Groq and others. On your home network, http:// works; anywhere else, use https://."), 4);
             EditText url = ui.field("http://192.168.1.20:11434/v1", false);
             url.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_URI);
@@ -458,10 +459,60 @@ public class SettingsActivity extends Activity {
                     a -> AiRun.show(this, ui, "Connected", a, "OK", () -> {}, null, null));
         }), ui.margins(Ui.weight(1), 6, 0, 0, 0));
         ui.add(col, tr, 8);
-        ui.add(col, ui.meta("Your key is encrypted with this tablet's hardware keystore and is never included "
+        ui.add(col, helpText("Your key is encrypted with this tablet's hardware keystore and is never included "
                 + "in backups. What you ask, and the notes or tasks an action names, are sent to "
                 + Ai.name(pv) + " under its own privacy terms."), 10);
-        ui.add(col, ui.meta("Tip: select text in any app (NeoReader, the browser) and choose “Ask Margin”."), 8);
+        ui.add(col, helpText("Tip: select text in any app (NeoReader, the browser) and choose “Ask Margin”."), 8);
+    }
+
+    /** Which AI is which: cost and what it's good at, side by side. Tap a row to choose it. */
+    private View providerTable() {
+        // {provider, name, cost, good for, recommended}
+        String[][] rows = {
+                {Ai.GEMINI, "Gemini", "Free to start", "Daily summary, handwriting, everyday help. Free use has daily limits, and Google may use free chats to improve its products.", "1"},
+                {Ai.CLAUDE, "Claude", "Pay per use", "The best help with reading and writing: reflections, tidying notes, weekly reviews.", ""},
+                {Ai.OPENAI, "ChatGPT", "Pay per use", "Good all-round help.", ""},
+                {Ai.OPENROUTER, "OpenRouter", "Some models free", "One key for many AIs, including free ones.", ""},
+                {Ai.CUSTOM, "Your computer", "Free", "Fully private: runs on your own computer (Ollama, LM Studio).", ""}};
+        LinearLayout card = ui.col();
+        card.setBackground(ui.box(ui.line, 1f, ui.card, 14));
+        // Header.
+        LinearLayout h = ui.row();
+        h.setPadding(ui.dp(16), ui.dp(12), ui.dp(16), ui.dp(8));
+        h.addView(ui.label("AI"), Ui.weight(1.1f));
+        h.addView(ui.label("Cost"), Ui.weight(1f));
+        h.addView(ui.label("Good for"), Ui.weight(2.2f));
+        card.addView(h, Ui.fill());
+        for (String[] r : rows) {
+            View line = new View(this);
+            line.setBackgroundColor(ui.mono ? ui.fg : ui.soft);
+            card.addView(line, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Math.max(1, ui.dp(1))));
+            boolean on = r[0].equals(aiProvider);
+            LinearLayout row = ui.row();
+            row.setGravity(Gravity.TOP);
+            row.setPadding(ui.dp(16), ui.dp(12), ui.dp(16), ui.dp(12));
+            LinearLayout nameCol = ui.col();
+            nameCol.addView(ui.text((on ? "● " : "○ ") + r[1], 16.5f, on ? ui.sansBold : ui.sans, ui.fg));
+            if (!r[4].isEmpty()) {
+                TextView badge = ui.text("Recommended", 11.5f, ui.sansBold, ui.clay ? ui.onAccent : ui.bg);
+                badge.setPadding(ui.dp(8), ui.dp(2), ui.dp(8), ui.dp(3));
+                badge.setBackground(ui.box(0, 0, ui.clay ? ui.accent : ui.fg, 10));
+                nameCol.addView(badge, ui.margins(Ui.wrap(), 0, 6, 0, 0));
+            }
+            row.addView(nameCol, Ui.weight(1.1f));
+            row.addView(ui.text(r[2], 14.5f, ui.sans, ui.fg), Ui.weight(1f));
+            TextView good = ui.meta(r[3]);
+            good.setLineSpacing(0, 1.15f);
+            row.addView(good, Ui.weight(2.2f));
+            ui.press(row, on ? new android.graphics.drawable.ColorDrawable(ui.soft) : null);
+            row.setOnClickListener(v -> {
+                aiProvider = r[0];
+                p.edit().putString("aiProvider", aiProvider).apply();
+                rebuild();
+            });
+            card.addView(row, Ui.fill());
+        }
+        return card;
     }
 
     private void editModel(String pv) {
@@ -507,11 +558,65 @@ public class SettingsActivity extends Activity {
 
     // ---- helpers ------------------------------------------------------------
 
+    // ---- themes -------------------------------------------------------------------
+
+    /** Three small pages side by side, each drawn in its own theme. Tap one to use it. */
+    private View themes() {
+        String[][] ts = {{"paper", "Paper", "Black ink on white, one red accent. The default."},
+                {"clay", "Clay", "Warm cream paper, coral accents. Lovely on colour screens."},
+                {"mono", "Monochrome", "Pure black and white, bolder lines. Sharpest on black-and-white e-ink."}};
+        LinearLayout r = ui.row();
+        r.setGravity(Gravity.TOP);
+        String cur = ui.theme;
+        for (int i = 0; i < ts.length; i++) {
+            String key = ts[i][0];
+            boolean on = key.equals(cur);
+            Ui t = new Ui(this, key); // the theme's own colours, for its preview
+            LinearLayout c = ui.col();
+            c.setPadding(ui.dp(10), ui.dp(10), ui.dp(10), ui.dp(12));
+            c.setBackground(ui.box(on ? ui.fg : ui.line, on ? 2.5f : 1f, ui.bg, 14));
+            // The preview: a tiny page.
+            LinearLayout pv = new LinearLayout(this);
+            pv.setOrientation(LinearLayout.VERTICAL);
+            pv.setPadding(ui.dp(12), ui.dp(10), ui.dp(12), ui.dp(12));
+            pv.setBackground(t.box(t.line, 1f, t.bg, 8));
+            TextView aa = t.text("Aa", 26, t.serif, t.fg);
+            pv.addView(aa, Ui.wrap());
+            View bar = new View(this);
+            bar.setBackground(t.box(0, 0, t.accent, 2));
+            pv.addView(bar, ui.margins(new LinearLayout.LayoutParams(ui.dp(34), ui.dp(4)), 0, 6, 0, 0));
+            View l1 = new View(this);
+            l1.setBackgroundColor(t.muted);
+            pv.addView(l1, ui.margins(new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Math.max(1, ui.dp(t.mono ? 2 : 1))), 0, 10, 0, 0));
+            View l2 = new View(this);
+            l2.setBackgroundColor(t.muted);
+            pv.addView(l2, ui.margins(new LinearLayout.LayoutParams(ui.dp(50), Math.max(1, ui.dp(t.mono ? 2 : 1))), 0, 7, 0, 0));
+            TextView btn = t.text("Save", 11, t.sansBold, t.clay ? t.onAccent : t.fg);
+            btn.setGravity(Gravity.CENTER);
+            btn.setPadding(ui.dp(10), ui.dp(3), ui.dp(10), ui.dp(3));
+            btn.setBackground(t.clay ? t.box(0, 0, t.accent, 5) : t.box(t.fg, 1.5f, t.bg, 5));
+            pv.addView(btn, ui.margins(Ui.wrap(), 0, 10, 0, 0));
+            c.addView(pv, Ui.fill());
+            TextView name = ui.text(ts[i][1], 16.5f, on ? ui.sansBold : ui.sans, ui.fg);
+            c.addView(name, ui.margins(Ui.wrap(), 2, 10, 0, 0));
+            TextView about = ui.meta(ts[i][2]);
+            about.setLineSpacing(0, 1.1f);
+            c.addView(about, ui.margins(Ui.fill(), 2, 3, 0, 0));
+            c.setClickable(true);
+            c.setOnClickListener(v -> {
+                p.edit().putString("theme", key).apply();
+                rebuild();
+            });
+            r.addView(c, ui.margins(Ui.weight(1), i == 0 ? 0 : 6, 0, i == ts.length - 1 ? 0 : 6, 0));
+        }
+        return r;
+    }
+
     // ---- task accounts ----------------------------------------------------------
 
     private View accountCard(org.json.JSONObject a) {
         LinearLayout card = ui.col();
-        card.setBackground(ui.box(ui.muted, 1f, ui.bg, 14));
+        card.setBackground(ui.box(ui.line, 1f, ui.card, 14));
         card.setPadding(ui.dp(16), ui.dp(12), ui.dp(16), ui.dp(12));
         String id = a.optString("id");
         LinearLayout head = ui.row();
@@ -526,7 +631,7 @@ public class SettingsActivity extends Activity {
                 .setNegativeButton("Keep", null).show()), Ui.wrap());
         card.addView(head, Ui.fill());
         if (a.optBoolean("needsSignIn")) {
-            card.addView(ui.meta("Signed out. Sign in again to keep these tasks up to date."), topMargin(8));
+            card.addView(helpText("Signed out. Sign in again to keep these tasks up to date."), topMargin(8));
             card.addView(ui.solid("Sign in again", v -> TaskSync.signIn(this, a.optString("provider"))), topMargin(8));
         }
         org.json.JSONArray lists = a.optJSONArray("lists");
@@ -681,18 +786,29 @@ public class SettingsActivity extends Activity {
         b.show();
     }
 
-    private View valueRow(String name, String value, View.OnClickListener l) {
+    private View valueRow(String name, String value, View.OnClickListener l) { return valueRow(name, value, null, l); }
+
+    /**
+     * One setting: its name with a short note under it on the left, its value on the right.
+     * The whole row is the button. Rows sit between thin lines, like a list on paper.
+     */
+    private View valueRow(String name, String value, String help, View.OnClickListener l) {
         LinearLayout r = ui.row();
-        r.setMinimumHeight(ui.dp(54));
-        r.setPadding(0, ui.dp(6), 0, ui.dp(6));
-        TextView n = ui.text(name, 17.5f, ui.serif, ui.fg);
-        r.addView(n, Ui.weight(1));
+        r.setTag("row");
+        r.setGravity(Gravity.CENTER_VERTICAL);
+        r.setMinimumHeight(ui.dp(58));
+        r.setPadding(0, ui.dp(12), 0, ui.dp(12));
+        LinearLayout text = ui.col();
+        text.setTag("rowText");
+        text.addView(ui.text(name, 17.5f, ui.serif, ui.fg));
+        if (help != null && !help.isEmpty()) text.addView(helpText(help), topMargin(3));
+        r.addView(text, Ui.weight(1));
         TextView v = ui.text(value + "  ›", 15, ui.sans, ui.muted);
         v.setGravity(Gravity.END);
-        v.setMaxWidth(ui.dp(300));
+        v.setMaxWidth(ui.dp(260));
         v.setSingleLine(true);
         v.setEllipsize(android.text.TextUtils.TruncateAt.MIDDLE);
-        r.addView(v, Ui.wrap());
+        r.addView(v, ui.margins(Ui.wrap(), 16, 0, 0, 0));
         ui.press(r);
         r.setOnClickListener(l);
         return r;
@@ -700,10 +816,60 @@ public class SettingsActivity extends Activity {
 
     private View toggle(String name, String key, boolean def, String help) {
         boolean on = p.getBoolean(key, def);
-        LinearLayout c = ui.col();
-        c.addView(valueRow(name, on ? "On" : "Off", v -> { p.edit().putBoolean(key, !on).apply(); rebuild(); }));
-        if (help != null) c.addView(ui.meta(help));
-        return c;
+        return valueRow(name, on ? "On" : "Off", help, v -> { p.edit().putBoolean(key, !on).apply(); rebuild(); });
+    }
+
+    /** Small grey words that explain a setting. */
+    private TextView helpText(String s) {
+        TextView t = ui.meta(s);
+        t.setTag("help");
+        t.setLineSpacing(0, 1.15f);
+        return t;
+    }
+
+    /**
+     * Evens out the page: a note right under a row joins that row, rows are divided by
+     * thin lines, and every other gap comes from one small scale (8 / 14 / 24 dp).
+     */
+    private void tidy(LinearLayout col) {
+        // 1. Notes that follow a row become part of it.
+        for (int i = 0; i + 1 < col.getChildCount(); i++) {
+            View a = col.getChildAt(i), b = col.getChildAt(i + 1);
+            if ("row".equals(a.getTag()) && "help".equals(b.getTag())) {
+                col.removeViewAt(i + 1);
+                View text = a.findViewWithTag("rowText");
+                if (text instanceof LinearLayout) ((LinearLayout) text).addView(b, topMargin(3));
+                i--;
+            }
+        }
+        // 2. Lines between neighbouring rows, and a calm rhythm for everything else.
+        for (int i = 0; i < col.getChildCount(); i++) {
+            View v = col.getChildAt(i);
+            if (!(v.getLayoutParams() instanceof LinearLayout.LayoutParams)) continue;
+            LinearLayout.LayoutParams lp = (LinearLayout.LayoutParams) v.getLayoutParams();
+            View prev = i > 0 ? col.getChildAt(i - 1) : null;
+            Object t = v.getTag(), pt = prev == null ? null : prev.getTag();
+            if (sections.containsValue(v) || prev == null || "div".equals(t)) continue;
+            boolean prevIsHead = sections.containsValue(prev) || i <= 2;
+            if ("row".equals(t)) {
+                if ("row".equals(pt)) {
+                    View d = new View(this);
+                    d.setTag("div");
+                    d.setBackgroundColor(ui.mono ? ui.fg : ui.soft);
+                    LinearLayout.LayoutParams dl = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Math.max(1, ui.dp(1)));
+                    col.addView(d, i, dl);
+                    i++;
+                    lp.topMargin = 0;
+                } else {
+                    lp.topMargin = ui.dp(prevIsHead ? 8 : 14);
+                }
+            } else if ("help".equals(t)) {
+                lp.topMargin = ui.dp(prevIsHead ? 10 : "help".equals(pt) ? 8 : 24);
+            } else {
+                lp.topMargin = ui.dp(prevIsHead ? 12 : "help".equals(pt) ? 10 : 16);
+            }
+            v.setLayoutParams(lp);
+        }
     }
 
     private void pickRole(String role) {
