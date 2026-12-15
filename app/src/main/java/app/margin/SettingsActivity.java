@@ -742,7 +742,7 @@ public class SettingsActivity extends Activity {
     /** Three small pages side by side, each drawn in its own theme. Tap one to use it. */
     private View themes() {
         String[][] ts = {{"paper", "Paper", "Black ink on white, one red accent. The default."},
-                {"clay", "Clay", "Warm cream paper, coral accents. Lovely on colour screens."},
+                {"clay", "Clay", "White paper, deep coral, Inter and a book serif. From the Claude design guide."},
                 {"mono", "Monochrome", "Pure black and white, bolder lines. Sharpest on black-and-white e-ink."}};
         LinearLayout r = ui.row();
         r.setGravity(Gravity.TOP);
