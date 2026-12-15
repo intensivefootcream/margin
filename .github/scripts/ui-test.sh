@@ -13,6 +13,22 @@ adb install -r "$APK"
 adb shell cmd package set-home-activity app.margin/.MainActivity
 adb logcat -c
 
+# A local calendar with a few events today, so Home can show its Schedule.
+adb shell pm grant app.margin android.permission.READ_CALENDAR
+adb shell "content insert --uri 'content://com.android.calendar/calendars?caller_is_syncadapter=true&account_name=demo&account_type=LOCAL' --bind account_name:s:demo --bind account_type:s:LOCAL --bind name:s:Demo --bind calendar_displayName:s:Demo --bind calendar_color:i:-16777216 --bind calendar_access_level:i:700 --bind ownerAccount:s:demo --bind visible:i:1 --bind sync_events:i:1"
+CAL=$(adb shell content query --uri content://com.android.calendar/calendars --projection _id | grep -o '_id=[0-9]*' | tail -1 | cut -d= -f2)
+NOW=$(adb shell date +%s | tr -d '\r')
+DAY=$(( NOW - NOW % 86400 ))
+ev() { # title, start hour (UTC, may be fractional *4), minutes
+  local s=$(( (DAY + $2 * 900) * 1000 )) e=$(( (DAY + $2 * 900 + $3 * 60) * 1000 ))
+  adb shell "content insert --uri content://com.android.calendar/events --bind calendar_id:i:$CAL --bind title:s:'$1' --bind dtstart:l:$s --bind dtend:l:$e --bind eventTimezone:s:UTC"
+}
+H=$(( (NOW % 86400) / 900 ))  # quarter-hours since midnight
+ev "Seminar: attention and memory" $(( H - 6 )) 60
+ev "Lunch with Jonas" $(( H + 8 )) 45
+ev "Call with the editor" $(( H + 20 )) 30
+adb shell "content insert --uri content://com.android.calendar/events --bind calendar_id:i:$CAL --bind title:s:'Library books due' --bind dtstart:l:$(( DAY * 1000 )) --bind dtend:l:$(( (DAY + 86400) * 1000 )) --bind allDay:i:1 --bind eventTimezone:s:UTC"
+
 shot() { sleep "${2:-4}"; adb exec-out screencap -p > "shots/$1.png"; echo "took $1"; }
 
 adb shell am start -n app.margin/.MainActivity --ez demo true --es tab home
@@ -23,6 +39,9 @@ for t in read write focus ask apps; do
 done
 adb shell am start -n app.margin/.MainActivity --es tab home --es open journal
 shot journal
+adb shell input keyevent KEYCODE_BACK
+adb shell am start -n app.margin/.MainActivity --es tab home --es open handpad
+shot handpad
 adb shell input keyevent KEYCODE_BACK
 adb shell am start -n app.margin/.MainActivity --es tab home --es open settings
 shot settings

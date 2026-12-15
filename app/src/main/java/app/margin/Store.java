@@ -180,14 +180,22 @@ final class Store {
         return out;
     }
 
-    static void addTask(Context c, String text) {
+    /** Stands in for a handwritten task wherever words are needed (lists, AI). */
+    static final String HAND_TASK = "Handwritten task";
+
+    static void addTask(Context c, String text) { addTask(c, text, ""); }
+
+    static void addTask(Context c, String text, String ink) {
         text = text.trim();
-        if (text.isEmpty()) return;
+        boolean hand = Ink.has(ink);
+        if (text.isEmpty() && !hand) return;
+        if (text.isEmpty()) text = HAND_TASK;
         List<JSONObject> all = list(c, TASKS);
         JSONObject t = new JSONObject();
         try {
             t.put("id", newId());
             t.put("text", text);
+            if (hand) t.put("ink", ink);
             t.put("done", false);
         } catch (JSONException ignored) {}
         all.add(t);

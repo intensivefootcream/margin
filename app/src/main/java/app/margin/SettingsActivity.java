@@ -94,6 +94,10 @@ public class SettingsActivity extends Activity {
         }
         ui.add(col, ui.meta("Boox may put apps it thinks are unused to sleep, which hides them from other "
                 + "launchers. In the Boox app list, set the apps you use to never freeze."), 8);
+        ui.add(col, toggle("Write by hand on Home", "handInput", Ink.penPresent(),
+                "Intention and tasks open a writing pad for the pen. Off: type them."), 14);
+        ui.add(col, toggle("Show Schedule on Home", "showCalendar", true,
+                "Today's events from the calendars on this tablet. Read here only, never sent anywhere."), 4);
 
         // Look.
         section(col, "look", "Look");

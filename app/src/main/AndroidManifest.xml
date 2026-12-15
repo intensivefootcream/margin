@@ -11,6 +11,8 @@
     <uses-permission android:name="android.permission.ACCESS_NOTIFICATION_POLICY" />
     <!-- Optional: a quiet "session done" notice when a focus timer ends. -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- Optional: today's events on Home. Asked only when you tap "Show today's events". -->
+    <uses-permission android:name="android.permission.READ_CALENDAR" />
 
     <!-- Lets the launcher list your apps and find a reader for your books (Android 11+). -->
     <queries>

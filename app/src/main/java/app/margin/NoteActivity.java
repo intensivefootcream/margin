@@ -178,9 +178,9 @@ public class NoteActivity extends Activity {
                     AiRun.ask(this, ui, "List the concrete actions or to-dos in this note, one per line starting "
                             + "with '- '. If there are none, say so in one line.\n\n" + t, a -> {
                         List<String> tasks = Ai.bullets(a);
-                        AiRun.show(this, ui, "Tasks", a, tasks.isEmpty() ? null : "Add to Today", () -> {
+                        AiRun.show(this, ui, "Tasks", a, tasks.isEmpty() ? null : "Add to Tasks", () -> {
                             for (String s : tasks) Store.addTask(this, s);
-                            Toast.makeText(this, tasks.size() + " added to Today", Toast.LENGTH_SHORT).show();
+                            Toast.makeText(this, tasks.size() + " added to Tasks", Toast.LENGTH_SHORT).show();
                         }, null, null);
                     });
                     break;

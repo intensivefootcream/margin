@@ -121,6 +121,9 @@ public class MainActivity extends Activity {
         String open = i.getStringExtra("open");
         if ("settings".equals(open)) SettingsActivity.open(this, i.getStringExtra("section"));
         else if ("journal".equals(open)) NoteActivity.journal(this);
+        else if ("handpad".equals(open) && BuildConfig.DEBUG) {
+            handDialog("New task", "What needs doing?", "", Demo.INK_PAD, (text, ink) -> { Store.addTask(this, text, ink); render(); });
+        }
         i.removeExtra("tab");
         i.removeExtra("open");
         i.removeExtra("demo");
@@ -329,17 +332,26 @@ public class MainActivity extends Activity {
 
         if (!isHome()) ui.add(col, ui.link("Make Margin your home screen", v -> askForHome()), 8);
 
-        // One line for the day.
-        ui.add(col, ui.label("Today's intention"), 26);
+        // One line for the day, typed or in your own hand.
+        ui.add(col, ui.label("Intention"), 26);
         String key = "intention_" + Store.dayKey(now);
         String intent = Store.prefs(this).getString(key, "");
-        TextView it = ui.text(intent.isEmpty() ? "What matters most today?" : intent,
-                intent.isEmpty() ? 20 : 23, ui.serifItalic, intent.isEmpty() ? ui.muted : ui.fg);
-        it.setLineSpacing(0, 1.2f);
-        it.setPadding(0, ui.dp(10), 0, ui.dp(10));
-        ui.press(it);
-        it.setOnClickListener(v -> editIntention());
-        ui.add(col, it, 2);
+        String intentInk = Store.prefs(this).getString("intentionInk_" + Store.dayKey(now), "");
+        if (Ink.has(intentInk)) {
+            Ink.Show is = new Ink.Show(this, ui);
+            is.set(intentInk, ui.fg, false);
+            ui.press(is);
+            is.setOnClickListener(v -> editIntention());
+            ui.add(col, inkHeight(is, 58), 4);
+        } else {
+            TextView it = ui.text(intent.isEmpty() ? "What matters most today?" : intent,
+                    intent.isEmpty() ? 20 : 23, ui.serifItalic, intent.isEmpty() ? ui.muted : ui.fg);
+            it.setLineSpacing(0, 1.2f);
+            it.setPadding(0, ui.dp(10), 0, ui.dp(10));
+            ui.press(it);
+            it.setOnClickListener(v -> editIntention());
+            ui.add(col, it, 2);
+        }
 
         // Focus in progress.
         if (Focus.active(this)) {
@@ -356,46 +368,54 @@ public class MainActivity extends Activity {
             ui.add(col, f, 14);
         }
 
-        // Today so far: minutes read, written and focused.
-        ui.add(col, ui.label("Today so far"), 30);
-        ui.add(col, today(), 12);
-
-        // Continue reading: the last three books, each with a small cover.
-        List<JSONObject> recent = Store.list(this, Store.RECENT);
-        LinearLayout rh = ui.row();
-        rh.addView(ui.label("Continue reading"), Ui.weight(1));
-        rh.addView(ui.link("Library", v -> go(READ)), Ui.wrap());
-        ui.add(col, rh, 30);
-        if (recent.isEmpty()) {
-            LinearLayout empty = ui.row();
-            empty.setGravity(Gravity.CENTER_VERTICAL);
-            CoverView cv = new CoverView(this, ui);
-            cv.set("empty:", "Your next book", "");
-            empty.addView(cv, new LinearLayout.LayoutParams(ui.dp(52), ui.dp(73)));
-            TextView t = muted(!Library.hasFolders(this)
-                    ? "Choose your books folder in Library, and the book you're reading will wait for you here."
-                    : "Open a book from your library, and it will wait for you here.");
-            t.setPadding(ui.dp(18), 0, 0, 0);
-            empty.addView(t, Ui.weight(1));
-            empty.setOnClickListener(v -> go(READ));
-            ui.add(col, empty, 10);
-        } else {
-            int n = Math.min(3, recent.size());
-            for (int i = 0; i < n; i++) ui.add(col, bookLine(recent.get(i)), i == 0 ? 8 : 0);
+        // Schedule: today's events from the tablet's calendars.
+        int events = 0;
+        if (Cal.shown(this)) {
+            ui.add(col, section("Schedule", Cal.allowed(this) ? "+ Event" : null, v -> Cal.add(this)), 28);
+            if (!Cal.allowed(this)) {
+                LinearLayout ask = ui.row();
+                ask.setGravity(Gravity.CENTER_VERTICAL);
+                ask.setPadding(0, ui.dp(8), 0, ui.dp(8));
+                ask.addView(ui.icon(R.drawable.ic_cal, 22, ui.muted));
+                TextView t = ui.text("  Show today's events from your calendar", 16, ui.serif, ui.muted);
+                ask.addView(t, Ui.weight(1));
+                ui.press(ask);
+                ask.setOnClickListener(v -> Cal.ask(this));
+                ask.setOnLongClickListener(v -> { hideCalendar(); return true; });
+                ui.add(col, ask, 4);
+            } else {
+                List<Cal.Event> list = Cal.today(this);
+                events = list.size();
+                long t = System.currentTimeMillis();
+                // Room for four: finished events make way for what's still ahead.
+                List<Cal.Event> keep = new ArrayList<>(list);
+                for (int i = 0; i < keep.size() && keep.size() > 4; ) {
+                    Cal.Event e = keep.get(i);
+                    if (!e.allDay && e.end < t) keep.remove(i); else i++;
+                }
+                int shownEv = 0;
+                for (Cal.Event e : keep) {
+                    if (shownEv >= 4) break;
+                    ui.add(col, eventRow(e, t), shownEv == 0 ? 6 : 0);
+                    shownEv++;
+                }
+                if (list.isEmpty()) ui.add(col, muted("Nothing in your calendar today."), 8);
+                else if (list.size() > shownEv) {
+                    ui.add(col, ui.link((list.size() - shownEv) + " more in Calendar", v -> Apps.openRole(this, Apps.CALENDAR)), 0);
+                }
+            }
         }
 
-        // Today's tasks.
+        // Tasks.
         List<JSONObject> tasks = Store.tasksToday(this);
-        LinearLayout th = ui.row();
-        th.addView(ui.label("Today"), Ui.weight(1));
-        th.addView(ui.link("+ Add", v -> addTask()), Ui.wrap());
-        ui.add(col, th, 26);
+        ui.add(col, section("Tasks", "+ Add", v -> addTask()), 28);
         int open = 0;
         for (JSONObject t : tasks) if (!t.optBoolean("done")) open++;
         int shown = 0;
+        int maxTasks = 5;
         for (JSONObject t : tasks) {
-            if (shown >= 5) break;
-            if (t.optBoolean("done") && open >= 5) continue;
+            if (shown >= maxTasks) break;
+            if (t.optBoolean("done") && open >= maxTasks) continue;
             ui.add(col, taskRow(t), 0);
             shown++;
         }
@@ -404,10 +424,35 @@ public class MainActivity extends Activity {
             none.setPadding(0, ui.dp(6), 0, ui.dp(6));
             ui.add(col, none, 2);
         } else if (open == 0) {
-            ui.add(col, muted("All done for today. Well read, well written."), 6);
+            ui.add(col, muted("All done. Well read, well written."), 6);
         } else if (tasks.size() > shown) {
             ui.add(col, ui.link((tasks.size() - shown) + " more", v -> allTasks()), 0);
         }
+
+        // Continue reading: the last books, each with a small cover.
+        List<JSONObject> recent = Store.list(this, Store.RECENT);
+        ui.add(col, section("Continue reading", "Library", v -> go(READ)), 28);
+        if (recent.isEmpty()) {
+            LinearLayout empty = ui.row();
+            empty.setGravity(Gravity.CENTER_VERTICAL);
+            CoverView cv = new CoverView(this, ui);
+            cv.set("empty:", "Your next book", "");
+            empty.addView(cv, new LinearLayout.LayoutParams(ui.dp(44), ui.dp(62)));
+            TextView t = muted(!Library.hasFolders(this)
+                    ? "Choose your books folder in Library, and the book you're reading will wait for you here."
+                    : "Open a book from your library, and it will wait for you here.");
+            t.setPadding(ui.dp(16), 0, 0, 0);
+            empty.addView(t, Ui.weight(1));
+            empty.setOnClickListener(v -> go(READ));
+            ui.add(col, empty, 10);
+        } else {
+            int n = Math.min(events > 1 ? 2 : 3, recent.size());
+            for (int i = 0; i < n; i++) ui.add(col, bookLine(recent.get(i)), i == 0 ? 6 : 0);
+        }
+
+        // Progress: minutes read, written and focused.
+        ui.add(col, ui.label("Progress"), 28);
+        ui.add(col, today(), 12);
 
         // Four ways to begin: handwrite, type, journal, focus.
         LinearLayout acts = ui.row();
@@ -417,6 +462,52 @@ public class MainActivity extends Activity {
         acts.addView(action(R.drawable.ic_nav_focus, "Focus", v -> go(FOCUS)), ui.margins(Ui.weight(1), 6, 0, 0, 0));
         ui.add(col, acts, 30);
         return outer;
+    }
+
+    /** A section heading with an optional link on the right. */
+    private View section(String label, String link, View.OnClickListener l) {
+        LinearLayout r = ui.row();
+        r.setGravity(Gravity.CENTER_VERTICAL);
+        r.addView(ui.label(label), Ui.weight(1));
+        if (link != null) r.addView(ui.link(link, l), Ui.wrap());
+        return r;
+    }
+
+    private View inkHeight(View v, float dp) {
+        v.setLayoutParams(new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ui.dp(dp)));
+        return v;
+    }
+
+    /** One event: time on the left, a small colour mark, the title. Past events fade. */
+    private View eventRow(Cal.Event e, long now) {
+        boolean past = !e.allDay && e.end < now;
+        boolean nowOn = !e.allDay && e.begin <= now && e.end > now;
+        LinearLayout r = ui.row();
+        r.setGravity(Gravity.CENTER_VERTICAL);
+        r.setMinimumHeight(ui.dp(40));
+        String when = e.allDay ? "All day" : DateFormat.getTimeFormat(this).format(new Date(e.begin));
+        TextView time = ui.text(when, 15, nowOn ? ui.sansBold : ui.sans, past ? ui.muted : ui.fg);
+        r.addView(time, new LinearLayout.LayoutParams(ui.dp(84), ViewGroup.LayoutParams.WRAP_CONTENT));
+        View mark = new View(this);
+        mark.setBackground(ui.box(0, 0, past ? ui.muted : nowOn ? ui.accent : ui.fg, 2));
+        r.addView(mark, ui.margins(new LinearLayout.LayoutParams(ui.dp(3), ui.dp(22)), 0, 0, 14, 0));
+        TextView t = ui.text(e.title, 18, ui.serif, past ? ui.muted : ui.fg);
+        t.setSingleLine(true);
+        t.setEllipsize(TextUtils.TruncateAt.END);
+        r.addView(t, Ui.weight(1));
+        if (nowOn) r.addView(ui.text("now", 13, ui.sansBold, ui.accent), Ui.wrap());
+        ui.press(r);
+        r.setOnClickListener(v -> Cal.open(this, e));
+        return r;
+    }
+
+    private void hideCalendar() {
+        ui.dialog().setTitle("Hide Schedule?")
+                .setMessage("You can bring it back in Settings → Home.")
+                .setPositiveButton("Hide", (d, w) -> {
+                    Store.prefs(this).edit().putBoolean("showCalendar", false).apply();
+                    render();
+                }).setNegativeButton("Cancel", null).show();
     }
 
     /** One quiet button: a line icon over a word. */
@@ -496,15 +587,22 @@ public class MainActivity extends Activity {
         box.setGravity(Gravity.CENTER);
         box.setBackground(ui.box(ui.fg, 1.5f, done ? ui.fg : ui.bg, 5));
         r.addView(box, new LinearLayout.LayoutParams(ui.dp(24), ui.dp(24)));
-        TextView tx = ui.text(t.optString("text"), 18.5f, ui.serif, done ? ui.muted : ui.fg);
-        if (done) tx.setPaintFlags(tx.getPaintFlags() | Paint.STRIKE_THRU_TEXT_FLAG);
-        tx.setPadding(ui.dp(16), ui.dp(8), 0, ui.dp(8));
-        r.addView(tx, Ui.weight(1));
+        String ink = t.optString("ink");
+        if (Ink.has(ink)) {
+            Ink.Show is = new Ink.Show(this, ui);
+            is.set(ink, done ? ui.muted : ui.fg, done);
+            r.addView(is, ui.margins(new LinearLayout.LayoutParams(0, ui.dp(40), 1f), 12, 4, 0, 4));
+        } else {
+            TextView tx = ui.text(t.optString("text"), 18.5f, ui.serif, done ? ui.muted : ui.fg);
+            if (done) tx.setPaintFlags(tx.getPaintFlags() | Paint.STRIKE_THRU_TEXT_FLAG);
+            tx.setPadding(ui.dp(16), ui.dp(8), 0, ui.dp(8));
+            r.addView(tx, Ui.weight(1));
+        }
         ui.press(r);
         long id = t.optLong("id");
         r.setOnClickListener(v -> { Store.toggleTask(this, id); render(); });
         r.setOnLongClickListener(v -> {
-            ui.dialog().setTitle(t.optString("text"))
+            ui.dialog().setTitle(Ink.has(ink) ? "Task" : t.optString("text"))
                     .setItems(new String[]{"Edit", "Delete"}, (d, w) -> {
                         if (w == 0) editTask(t);
                         else { Store.deleteTask(this, id); render(); }
@@ -514,32 +612,95 @@ public class MainActivity extends Activity {
         return r;
     }
 
-    private void editIntention() {
-        String key = "intention_" + Store.dayKey(System.currentTimeMillis());
-        EditText e = ui.field("One sentence", false);
-        e.setText(Store.prefs(this).getString(key, ""));
+    interface Entry { void got(String text, String ink); }
+
+    /**
+     * Asks for a line: on a writing pad when you use the pen, or typed.
+     * The choice sticks, and each dialog can switch to the other.
+     */
+    private void entry(String title, String hint, String text, String ink, Entry done) {
+        if (Ink.byHand(this)) handDialog(title, hint, text, ink, done);
+        else typeDialog(title, hint, text, ink, done);
+    }
+
+    private void handDialog(String title, String hint, String text, String ink, Entry done) {
+        LinearLayout box = ui.col();
+        box.setPadding(ui.dp(20), ui.dp(4), ui.dp(20), 0);
+        Ink.Pad pad = new Ink.Pad(this, ui, ink);
+        box.addView(pad, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ui.dp(150)));
+        LinearLayout tools = ui.row();
+        tools.addView(ui.meta(hint), Ui.weight(1));
+        tools.addView(ui.link("Clear", v -> pad.clear()), Ui.wrap());
+        box.addView(tools, ui.margins(Ui.fill(), 0, 6, 0, 0));
+        ui.dialog().setTitle(title).setView(box)
+                .setPositiveButton("Save", (d, w) -> {
+                    String s = pad.encode();
+                    done.got(Ink.has(s) ? "" : text, s);
+                })
+                .setNeutralButton("Type instead", (d, w) -> {
+                    Ink.setByHand(this, false);
+                    typeDialog(title, hint, text, "", done);
+                })
+                .setNegativeButton("Cancel", null).show();
+    }
+
+    private void typeDialog(String title, String hint, String text, String ink, Entry done) {
+        EditText e = ui.field(hint, false);
+        e.setImeOptions(EditorInfo.IME_ACTION_DONE);
+        e.setText(text);
         e.setSelection(e.getText().length());
-        textDialog("Today's intention", e, s -> {
-            Store.prefs(this).edit().putString(key, s.trim()).apply();
+        FrameLayout f = new FrameLayout(this);
+        f.setPadding(ui.dp(20), ui.dp(8), ui.dp(20), 0);
+        f.addView(e);
+        AlertDialog d = ui.dialog().setTitle(title).setView(f)
+                .setPositiveButton("Save", (x, w) -> done.got(e.getText().toString().trim(), ""))
+                .setNeutralButton("Write by hand", (x, w) -> {
+                    Ink.setByHand(this, true);
+                    handDialog(title, hint, e.getText().toString(), ink, done);
+                })
+                .setNegativeButton("Cancel", null).create();
+        e.setOnEditorActionListener((v, id, ev) -> {
+            if (id == EditorInfo.IME_ACTION_DONE) {
+                done.got(e.getText().toString().trim(), "");
+                d.dismiss();
+                return true;
+            }
+            return false;
+        });
+        if (d.getWindow() != null) {
+            d.getWindow().setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_STATE_VISIBLE);
+        }
+        d.show();
+        e.requestFocus();
+    }
+
+    private void editIntention() {
+        String day = Store.dayKey(System.currentTimeMillis());
+        SharedPreferences p = Store.prefs(this);
+        entry("Intention", "What matters most today?", p.getString("intention_" + day, ""),
+                p.getString("intentionInk_" + day, ""), (text, ink) -> {
+                    p.edit().putString("intention_" + day, text).putString("intentionInk_" + day, ink).apply();
+                    render();
+                });
+    }
+
+    private void addTask() {
+        entry("New task", "What needs doing?", "", "", (text, ink) -> {
+            Store.addTask(this, text, ink);
             render();
         });
     }
 
-    private void addTask() {
-        EditText e = ui.field("What needs doing?", false);
-        e.setImeOptions(EditorInfo.IME_ACTION_DONE);
-        textDialog("New task", e, s -> { Store.addTask(this, s); render(); });
-    }
-
     private void editTask(JSONObject t) {
-        EditText e = ui.field("Task", false);
-        e.setText(t.optString("text"));
-        textDialog("Edit task", e, s -> {
-            if (s.trim().isEmpty()) return;
+        entry("Edit task", "Task", t.optString("text"), t.optString("ink"), (text, ink) -> {
+            if (text.isEmpty() && !Ink.has(ink)) return;
             List<JSONObject> all = Store.list(this, Store.TASKS);
             for (JSONObject o : all) {
                 if (o.optLong("id") == t.optLong("id")) {
-                    try { o.put("text", s.trim()); } catch (Exception ignored) {}
+                    try {
+                        o.put("text", text.isEmpty() ? Store.HAND_TASK : text);
+                        if (Ink.has(ink)) o.put("ink", ink); else o.remove("ink");
+                    } catch (Exception ignored) {}
                 }
             }
             Store.save(this, Store.TASKS, all);
@@ -555,7 +716,7 @@ public class MainActivity extends Activity {
             items[i] = tasks.get(i).optString("text");
             checked[i] = tasks.get(i).optBoolean("done");
         }
-        ui.dialog().setTitle("Today")
+        ui.dialog().setTitle("Tasks")
                 .setMultiChoiceItems(items, checked, (d, w, on) -> Store.toggleTask(this, tasks.get(w).optLong("id")))
                 .setPositiveButton("Done", null)
                 .setNeutralButton("Add", (d, w) -> addTask())
@@ -763,6 +924,12 @@ public class MainActivity extends Activity {
                 .setPositiveButton("Add a folder", (d, w) -> pickFolder())
                 .setNeutralButton("Look for new books", (d, w) -> scan(true))
                 .setNegativeButton("Close", null).show();
+    }
+
+    @Override
+    public void onRequestPermissionsResult(int req, String[] perms, int[] res) {
+        super.onRequestPermissionsResult(req, perms, res);
+        if (req == Cal.REQUEST) render();
     }
 
     @Override
@@ -976,7 +1143,7 @@ public class MainActivity extends Activity {
         ui.add(col, dn, 8);
 
         // Today and the week, as pictures.
-        ui.add(col, ui.label("Today"), 30);
+        ui.add(col, ui.label("Progress today"), 30);
         ui.add(col, ui.rule(1), 8);
         ui.add(col, today(), 14);
         ui.add(col, ui.label("Last 7 days, minutes of focus"), 30);
@@ -1136,7 +1303,7 @@ public class MainActivity extends Activity {
             if (!b.isEmpty()) {
                 acts.addView(ui.link("Add " + b.size() + " as tasks", v -> {
                     for (String s : b) Store.addTask(this, s);
-                    Toast.makeText(this, "Added to Today", Toast.LENGTH_SHORT).show();
+                    Toast.makeText(this, "Added to Tasks", Toast.LENGTH_SHORT).show();
                 }), ui.margins(Ui.wrap(), 16, 0, 0, 0));
             }
             acts.addView(new android.widget.Space(this), Ui.weight(1));
@@ -1197,6 +1364,14 @@ public class MainActivity extends Activity {
                 if (!intention.isEmpty()) ctx.append("My intention for today: ").append(intention).append("\n");
                 ctx.append("My open tasks:\n");
                 for (JSONObject t : Store.tasksToday(this)) if (!t.optBoolean("done")) ctx.append("- ").append(t.optString("text")).append("\n");
+                List<Cal.Event> evs = Cal.today(this);
+                if (!evs.isEmpty()) {
+                    ctx.append("My calendar today (fixed, plan around it):\n");
+                    for (Cal.Event e : evs) {
+                        ctx.append("- ").append(e.allDay ? "all day" : DateFormat.getTimeFormat(this).format(new Date(e.begin))
+                                + "–" + DateFormat.getTimeFormat(this).format(new Date(e.end))).append(": ").append(e.title).append("\n");
+                    }
+                }
                 List<JSONObject> rec = Store.list(this, Store.RECENT);
                 if (!rec.isEmpty()) {
                     ctx.append("Books I'm reading: ");
