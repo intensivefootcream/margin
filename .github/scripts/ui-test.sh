@@ -50,6 +50,9 @@ adb shell input keyevent KEYCODE_BACK
 adb shell am start -n app.margin/.MainActivity --es tab home --es open settings --es section home
 shot settingshome
 adb shell input keyevent KEYCODE_BACK
+adb shell am start -n app.margin/.MainActivity --es tab home --es open settings --es section tasks
+shot settingstasks
+adb shell input keyevent KEYCODE_BACK
 adb shell am start -n app.margin/.AskActivity -a android.intent.action.PROCESS_TEXT -t text/plain --es android.intent.extra.PROCESS_TEXT "Deep_work_is_rare_and_valuable"
 shot askmargin
 adb shell input keyevent KEYCODE_BACK

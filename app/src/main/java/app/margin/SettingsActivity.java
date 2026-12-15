@@ -210,6 +210,31 @@ public class SettingsActivity extends Activity {
         // AI.
         aiSection(col);
 
+        // Tasks from Google Tasks and Microsoft To Do.
+        section(col, "tasks", "Tasks");
+        ui.add(col, ui.meta("Show tasks from Google Tasks and Microsoft To Do with Margin's own, in one list on Home. "
+                + "Off until you add an account. Tasks go straight between this tablet and Google or Microsoft."), 4);
+        for (org.json.JSONObject ta : TaskSync.accounts(this)) ui.add(col, accountCard(ta), 14);
+        LinearLayout adds = ui.row();
+        adds.addView(ui.button("+ Google Tasks", v -> addAccount(TaskSync.GOOGLE)), ui.margins(Ui.weight(1), 0, 0, 6, 0));
+        adds.addView(ui.button("+ Microsoft To Do", v -> addAccount(TaskSync.MICROSOFT)), ui.margins(Ui.weight(1), 6, 0, 0, 0));
+        ui.add(col, adds, 14);
+        ui.add(col, ui.meta("Add as many accounts as you like, even two from the same service."), 6);
+        if (TaskSync.any(this)) {
+            ui.add(col, valueRow("New tasks go to", TaskSync.targetName(this), v -> pickTaskTarget()), 12);
+            ui.add(col, ui.meta("Typed tasks go there. Handwritten ones stay in Margin."), 0);
+            ui.add(col, ui.button("Sync now", v -> {
+                Toast.makeText(this, "Syncing…", Toast.LENGTH_SHORT).show();
+                TaskSync.refresh(this, true, err -> runOnUiThread(() -> {
+                    Toast.makeText(this, err == null ? "Tasks are up to date" : err, Toast.LENGTH_LONG).show();
+                    rebuild();
+                }));
+            }), 14);
+        }
+        ui.add(col, valueRow("Sign-in app IDs", TaskSync.ownId(this, TaskSync.GOOGLE) || TaskSync.ownId(this, TaskSync.MICROSOFT)
+                ? "Your own" : "Built in", v -> appIdDialog()), 10);
+        ui.add(col, ui.meta("Optional: use your own Google or Microsoft app ID instead of Margin's."), 0);
+
         // Sync notes to the user's own cloud.
         section(col, "sync", "Sync notes");
         ui.add(col, ui.meta("Every time you save, Margin copies the note to places you own. Nothing goes through Margin."), 4);
@@ -297,6 +322,7 @@ public class SettingsActivity extends Activity {
                 {{"goals", "Daily goals", R.drawable.ic_target, "Read " + p.getInt("goalRead", 30) + " min · Write " + p.getInt("goalWrite", 15) + " min"},
                  {"focus", "Focus", R.drawable.ic_nav_focus, "Timer and Do Not Disturb"}},
                 {{"ai", "AI", R.drawable.ic_nav_ask, ai},
+                 {"tasks", "Tasks", R.drawable.ic_tasks, taskSub()},
                  {"sync", "Sync notes", R.drawable.ic_cloud, sync}},
                 {{"backup", "Your data", R.drawable.ic_box, "Export, back up, restore"},
                  {"about", "About", R.drawable.ic_info, "Margin " + BuildConfig.VERSION_NAME}},
@@ -317,6 +343,13 @@ public class SettingsActivity extends Activity {
             }
             ui.add(col, card, 22);
         }
+    }
+
+    private String taskSub() {
+        List<org.json.JSONObject> acc = TaskSync.accounts(this);
+        if (acc.isEmpty()) return "Google Tasks, Microsoft To Do";
+        if (acc.size() == 1) return TaskSync.name(acc.get(0).optString("provider")) + " · " + acc.get(0).optString("email");
+        return acc.size() + " accounts";
     }
 
     private View indexRow(String key, String name, int icon, String sub) {
@@ -470,6 +503,95 @@ public class SettingsActivity extends Activity {
     }
 
     // ---- helpers ------------------------------------------------------------
+
+    // ---- task accounts ----------------------------------------------------------
+
+    private View accountCard(org.json.JSONObject a) {
+        LinearLayout card = ui.col();
+        card.setBackground(ui.box(ui.muted, 1f, ui.bg, 14));
+        card.setPadding(ui.dp(16), ui.dp(12), ui.dp(16), ui.dp(12));
+        String id = a.optString("id");
+        LinearLayout head = ui.row();
+        head.setGravity(Gravity.CENTER_VERTICAL);
+        LinearLayout t = ui.col();
+        t.addView(ui.text(TaskSync.name(a.optString("provider")), 18, ui.serif, ui.fg));
+        t.addView(ui.meta(a.optString("email")));
+        head.addView(t, Ui.weight(1));
+        head.addView(ui.link("Remove", v -> ui.dialog().setTitle("Remove " + a.optString("email") + "?")
+                .setMessage("Its tasks disappear from Margin. Nothing changes at " + TaskSync.name(a.optString("provider")) + ".")
+                .setPositiveButton("Remove", (d, w) -> { TaskSync.remove(this, id); rebuild(); })
+                .setNegativeButton("Keep", null).show()), Ui.wrap());
+        card.addView(head, Ui.fill());
+        if (a.optBoolean("needsSignIn")) {
+            card.addView(ui.meta("Signed out. Sign in again to keep these tasks up to date."), topMargin(8));
+            card.addView(ui.solid("Sign in again", v -> TaskSync.signIn(this, a.optString("provider"))), topMargin(8));
+        }
+        org.json.JSONArray lists = a.optJSONArray("lists");
+        if (lists != null) for (int i = 0; i < lists.length(); i++) {
+            org.json.JSONObject l = lists.optJSONObject(i);
+            if (l == null) continue;
+            boolean on = l.optBoolean("on", true);
+            String lid = l.optString("id");
+            card.addView(valueRow(l.optString("title"), on ? "Shown" : "Hidden", v -> {
+                TaskSync.setListOn(this, id, lid, !on);
+                TaskSync.refresh(this, true, err -> runOnUiThread(this::rebuild));
+                rebuild();
+            }), topMargin(4));
+        }
+        return card;
+    }
+
+    private void addAccount(String provider) {
+        if (TaskSync.clientId(this, provider).isEmpty()) {
+            ui.dialog().setTitle(TaskSync.name(provider))
+                    .setMessage("Sign-in for " + TaskSync.name(provider) + " isn't switched on in this copy of Margin yet. "
+                            + "If you have your own app ID, add it under Sign-in app IDs.")
+                    .setPositiveButton("OK", null).show();
+            return;
+        }
+        TaskSync.signIn(this, provider);
+    }
+
+    private void pickTaskTarget() {
+        List<String> names = new java.util.ArrayList<>(), keys = new java.util.ArrayList<>();
+        names.add("Margin (on this tablet)");
+        keys.add("");
+        for (org.json.JSONObject a : TaskSync.accounts(this)) {
+            org.json.JSONArray ls = a.optJSONArray("lists");
+            if (ls == null) continue;
+            for (int i = 0; i < ls.length(); i++) {
+                org.json.JSONObject l = ls.optJSONObject(i);
+                if (l == null) continue;
+                names.add(l.optString("title") + " · " + a.optString("email"));
+                keys.add(a.optString("id") + "|" + l.optString("id"));
+            }
+        }
+        ui.dialog().setTitle("New tasks go to").setItems(names.toArray(new String[0]), (d, w) -> {
+            p.edit().putString("taskTarget", keys.get(w)).apply();
+            rebuild();
+        }).show();
+    }
+
+    private void appIdDialog() {
+        LinearLayout box = ui.col();
+        box.setPadding(ui.dp(20), ui.dp(8), ui.dp(20), 0);
+        box.addView(ui.meta("Margin signs in with app IDs registered by its developer. If you'd rather use your own, "
+                + "paste it here. Leave empty to use Margin's.\n\nGoogle: an Android OAuth client for app.margin, with custom URI scheme on. "
+                + "Microsoft: a public client app with the redirect app.margin://auth."));
+        EditText g = ui.field("Google client ID", false);
+        g.setText(p.getString("clientId_" + TaskSync.GOOGLE, ""));
+        EditText m = ui.field("Microsoft application (client) ID", false);
+        m.setText(p.getString("clientId_" + TaskSync.MICROSOFT, ""));
+        box.addView(g, topMargin(12));
+        box.addView(m, topMargin(8));
+        ui.dialog().setTitle("Sign-in app IDs").setView(box)
+                .setPositiveButton("Save", (d, w) -> {
+                    p.edit().putString("clientId_" + TaskSync.GOOGLE, g.getText().toString().trim())
+                            .putString("clientId_" + TaskSync.MICROSOFT, m.getText().toString().trim()).apply();
+                    rebuild();
+                })
+                .setNegativeButton("Cancel", null).show();
+    }
 
     private void section(LinearLayout col, String key, String name) {
         LinearLayout s = ui.col();

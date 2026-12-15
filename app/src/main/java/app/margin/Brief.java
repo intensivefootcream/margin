@@ -99,7 +99,7 @@ final class Brief {
                         .append(": ").append(e.title).append(e.end < now && !e.allDay ? " (done)" : "").append("\n");
             }
         }
-        List<JSONObject> tasks = Store.tasksToday(c);
+        List<JSONObject> tasks = TaskSync.merged(c);
         if (!tasks.isEmpty()) {
             sb.append("Tasks:\n");
             for (JSONObject t : tasks) {

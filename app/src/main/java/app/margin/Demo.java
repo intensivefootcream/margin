@@ -31,13 +31,28 @@ final class Demo {
                     .putLong("libraryScanned", now)
                     .apply();
             JSONArray tasks = new JSONArray();
-            String[] t = {"Morning pages", "Outline essay: three arguments", "Read 40 pages", "Email Jonas about the seminar"};
+            String[] t = {"Morning pages", "Outline essay: three arguments"};
             for (int i = 0; i < t.length; i++) {
                 tasks.put(new JSONObject().put("id", now * 1000 + i).put("text", t[i]).put("done", i == 0)
                         .put("doneAt", i == 0 ? now : 0));
             }
             tasks.put(new JSONObject().put("id", now * 1000 + 9).put("text", Store.HAND_TASK).put("ink", INK_TASK).put("done", false));
             Store.write(c, Store.TASKS, tasks);
+            // Two task accounts with a synced task each (no network: the fetch is put off).
+            JSONArray accts = new JSONArray()
+                    .put(new JSONObject().put("id", "ademo1").put("provider", TaskSync.GOOGLE).put("email", "you@gmail.com")
+                            .put("lists", new JSONArray().put(new JSONObject().put("id", "l1").put("title", "Work").put("on", true))
+                                    .put(new JSONObject().put("id", "l2").put("title", "My Tasks").put("on", true))))
+                    .put(new JSONObject().put("id", "ademo2").put("provider", TaskSync.MICROSOFT).put("email", "you@outlook.com")
+                            .put("lists", new JSONArray().put(new JSONObject().put("id", "l3").put("title", "Home").put("on", true))));
+            JSONArray remote = new JSONArray()
+                    .put(new JSONObject().put("remote", true).put("provider", TaskSync.GOOGLE).put("acct", "ademo1").put("list", "l1")
+                            .put("tag", "Work").put("rid", "r1").put("text", "Email Jonas about the seminar").put("due", "").put("id", 101).put("done", false))
+                    .put(new JSONObject().put("remote", true).put("provider", TaskSync.MICROSOFT).put("acct", "ademo2").put("list", "l3")
+                            .put("tag", "Home").put("rid", "r2").put("text", "Book the dentist").put("due", "").put("id", 102).put("done", false));
+            Store.write(c, TaskSync.REMOTE, remote);
+            Store.prefs(c).edit().putString("taskAccounts", accts.toString()).putString("taskTarget", "ademo1|l2")
+                    .putLong("tasksFetched", now + 86400_000L).apply();
             String[][] books = {{"Deep Work", "epub", "Nonfiction"}, {"Middlemarch", "epub", "Classics"},
                     {"Thinking, Fast and Slow", "pdf", "Psychology"}, {"The Overstory", "epub", "Novels"},
                     {"Meditations", "epub", "Classics"}, {"How to Take Smart Notes", "pdf", "Nonfiction"},

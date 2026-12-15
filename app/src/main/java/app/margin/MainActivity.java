@@ -449,7 +449,8 @@ public class MainActivity extends Activity {
 
         // Tasks.
         ui.flex(col, 40);
-        List<JSONObject> tasks = Store.tasksToday(this);
+        List<JSONObject> tasks = TaskSync.merged(this);
+        TaskSync.refresh(this, false, err -> { if (TaskSync.changed) runOnUiThread(() -> { if (HOME.equals(tab)) render(); }); });
         ui.add(col, section("Tasks", "+ Add", v -> addTask()), 28);
         int open = 0;
         for (JSONObject t : tasks) if (!t.optBoolean("done")) open++;
@@ -469,6 +470,12 @@ public class MainActivity extends Activity {
             ui.add(col, muted("All done. Well read, well written."), 6);
         } else if (tasks.size() > shown) {
             ui.add(col, ui.link((tasks.size() - shown) + " more", v -> allTasks()), 0);
+        }
+        if (TaskSync.needsSignIn(this)) {
+            TextView out = muted("A task account is signed out. Settings → Tasks.");
+            ui.press(out);
+            out.setOnClickListener(v -> SettingsActivity.open(this, "tasks"));
+            ui.add(col, out, 6);
         }
 
         // Continue reading: the last books, each with a small cover.
@@ -628,6 +635,7 @@ public class MainActivity extends Activity {
         boolean done = t.optBoolean("done");
         LinearLayout r = ui.row();
         r.setMinimumHeight(ui.dp(50));
+        boolean remote = t.optBoolean("remote");
         TextView box = ui.text(done ? "✓" : "", 14, ui.sansBold, ui.bg);
         box.setGravity(Gravity.CENTER);
         box.setBackground(ui.box(ui.fg, 1.5f, done ? ui.fg : ui.bg, 5));
@@ -643,9 +651,40 @@ public class MainActivity extends Activity {
             tx.setPadding(ui.dp(16), ui.dp(8), 0, ui.dp(8));
             r.addView(tx, Ui.weight(1));
         }
+        if (remote) {
+            // Where a synced task lives: its list's name, small and grey.
+            TextView tag = ui.text(t.optString("tag"), 12.5f, ui.sans, ui.muted);
+            tag.setSingleLine(true);
+            tag.setEllipsize(android.text.TextUtils.TruncateAt.END);
+            tag.setMaxWidth(ui.dp(140));
+            tag.setPadding(ui.dp(10), 0, 0, 0);
+            r.addView(tag, Ui.wrap());
+        }
         ui.press(r);
         long id = t.optLong("id");
-        r.setOnClickListener(v -> { Store.toggleTask(this, id); render(); });
+        r.setOnClickListener(v -> toggle(t));
+        if (remote) {
+            r.setOnLongClickListener(v -> {
+                ui.dialog().setTitle(t.optString("text"))
+                        .setItems(new String[]{"Edit", "Delete", "In " + t.optString("tag") + " · " + TaskSync.name(t.optString("provider"))},
+                                (d, w) -> {
+                                    if (w == 0) {
+                                        EditText e = ui.field("Task", false);
+                                        e.setText(t.optString("text"));
+                                        textDialog("Edit task", e, s -> {
+                                            if (s.trim().isEmpty()) return;
+                                            TaskSync.rename(this, t, s.trim(), this::synced);
+                                            render();
+                                        });
+                                    } else if (w == 1) {
+                                        TaskSync.delete(this, t, this::synced);
+                                        render();
+                                    }
+                                }).show();
+                return true;
+            });
+            return r;
+        }
         r.setOnLongClickListener(v -> {
             ui.dialog().setTitle(Ink.has(ink) ? "Task" : t.optString("text"))
                     .setItems(new String[]{"Edit", "Delete"}, (d, w) -> {
@@ -655,6 +694,22 @@ public class MainActivity extends Activity {
             return true;
         });
         return r;
+    }
+
+    /** Ticks a task, Margin's own or a synced one. */
+    private void toggle(JSONObject t) {
+        if (t.optBoolean("remote")) TaskSync.toggle(this, t, this::synced);
+        else Store.toggleTask(this, t.optLong("id"));
+        render();
+    }
+
+    /** After a change at Google or Microsoft: say so only if it didn't work. */
+    private void synced(String error) {
+        if (error == null) return;
+        runOnUiThread(() -> {
+            Toast.makeText(this, error, Toast.LENGTH_LONG).show();
+            TaskSync.refresh(this, true, e -> runOnUiThread(() -> { if (HOME.equals(tab)) render(); }));
+        });
     }
 
     interface Entry { void got(String text, String ink); }
@@ -741,6 +796,18 @@ public class MainActivity extends Activity {
 
     private void addTask() {
         entry("New task", "What needs doing?", "", "", (text, ink) -> {
+            String target = TaskSync.target(this);
+            if (!target.isEmpty() && !Ink.has(ink) && !text.isEmpty() && TaskSync.account(this, target.split("\\|", 2)[0]) != null) {
+                String[] tg = target.split("\\|", 2);
+                TaskSync.add(this, tg[0], tg[1], text, err -> runOnUiThread(() -> {
+                    if (err != null) {
+                        Store.addTask(this, text, "");
+                        Toast.makeText(this, err + " Kept it in Margin.", Toast.LENGTH_LONG).show();
+                    }
+                    if (HOME.equals(tab)) render();
+                }));
+                return;
+            }
             long id = Store.addTask(this, text, ink);
             Scribe.task(this, id, ink, null);
             render();
@@ -766,7 +833,7 @@ public class MainActivity extends Activity {
     }
 
     private void allTasks() {
-        List<JSONObject> tasks = Store.tasksToday(this);
+        List<JSONObject> tasks = TaskSync.merged(this);
         String[] items = new String[tasks.size()];
         boolean[] checked = new boolean[tasks.size()];
         for (int i = 0; i < tasks.size(); i++) {
@@ -774,7 +841,7 @@ public class MainActivity extends Activity {
             checked[i] = tasks.get(i).optBoolean("done");
         }
         ui.dialog().setTitle("Tasks")
-                .setMultiChoiceItems(items, checked, (d, w, on) -> Store.toggleTask(this, tasks.get(w).optLong("id")))
+                .setMultiChoiceItems(items, checked, (d, w, on) -> toggle(tasks.get(w)))
                 .setPositiveButton("Done", null)
                 .setNeutralButton("Add", (d, w) -> addTask())
                 .setOnDismissListener(d -> render())
@@ -1423,7 +1490,7 @@ public class MainActivity extends Activity {
                 ctx.append("It is ").append(time).append(" on ").append(Store.longDate(now)).append(".\n");
                 if (!intention.isEmpty()) ctx.append("My intention for today: ").append(intention).append("\n");
                 ctx.append("My open tasks:\n");
-                for (JSONObject t : Store.tasksToday(this)) if (!t.optBoolean("done")) ctx.append("- ").append(t.optString("text")).append("\n");
+                for (JSONObject t : TaskSync.merged(this)) if (!t.optBoolean("done")) ctx.append("- ").append(t.optString("text")).append("\n");
                 List<Cal.Event> evs = Cal.today(this);
                 if (!evs.isEmpty()) {
                     ctx.append("My calendar today (fixed, plan around it):\n");
@@ -1475,9 +1542,9 @@ public class MainActivity extends Activity {
                 ctx.append("Today is ").append(Store.longDate(now)).append(".\n");
                 if (!intention.isEmpty()) ctx.append("My intention was: ").append(intention).append("\n");
                 ctx.append("Done today:\n");
-                for (JSONObject t : Store.tasksToday(this)) if (t.optBoolean("done")) ctx.append("- ").append(t.optString("text")).append("\n");
+                for (JSONObject t : TaskSync.merged(this)) if (t.optBoolean("done")) ctx.append("- ").append(t.optString("text")).append("\n");
                 ctx.append("Still open:\n");
-                for (JSONObject t : Store.tasksToday(this)) if (!t.optBoolean("done")) ctx.append("- ").append(t.optString("text")).append("\n");
+                for (JSONObject t : TaskSync.merged(this)) if (!t.optBoolean("done")) ctx.append("- ").append(t.optString("text")).append("\n");
                 if (u != null) ctx.append("Minutes reading: ").append(u[0]).append(", writing: ").append(u[1]).append("\n");
                 ctx.append("Focus sessions: ").append(f[0]).append(" (").append(f[1]).append(" min)\n");
                 JSONObject j = Store.journalToday(this);

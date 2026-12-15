@@ -124,6 +124,23 @@
             </intent-filter>
         </activity>
 
+        <!-- Receives the answer of a Google Tasks or Microsoft To Do sign-in from the browser. -->
+        <activity
+            android:name=".AuthActivity"
+            android:exported="true"
+            android:launchMode="singleTask"
+            android:excludeFromRecents="true"
+            android:taskAffinity=""
+            android:resizeableActivity="true"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize">
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="app.margin" />
+            </intent-filter>
+        </activity>
+
         <receiver
             android:name=".FocusReceiver"
             android:exported="false" />
