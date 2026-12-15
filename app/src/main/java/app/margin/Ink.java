@@ -306,10 +306,11 @@ final class Ink {
         @SuppressLint("ClickableViewAccessibility")
         @Override
         public boolean onTouchEvent(MotionEvent e) {
+            Palm.saw(e);
             int tool = e.getToolType(0);
             boolean isPen = tool == MotionEvent.TOOL_TYPE_STYLUS || tool == MotionEvent.TOOL_TYPE_ERASER;
             if (isPen) penSeen = true;
-            else if (penSeen) return false;
+            else if (penSeen) return true; // a finger or palm: keep it, write nothing
             if (erasing || tool == MotionEvent.TOOL_TYPE_ERASER
                     || (e.getButtonState() & MotionEvent.BUTTON_STYLUS_PRIMARY) != 0) {
                 if (e.getActionMasked() == MotionEvent.ACTION_DOWN && getParent() != null)

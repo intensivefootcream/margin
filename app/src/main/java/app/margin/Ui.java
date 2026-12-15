@@ -59,18 +59,20 @@ final class Ui {
         clay = "clay".equals(theme);
         mono = "mono".equals(theme);
         if (clay) {
-            // White canvas, warm cream cards, warm ink, coral accent.
+            // The Claude design guide, tuned for e-ink: white paper, no tinted card fills
+            // (they turn to grey speckle on colour e-ink), darker hairlines and greys so
+            // they survive the screen, and the guide's deeper coral (primary-active).
             bg = ink ? 0xFF181715 : 0xFFFFFFFF;
             fg = ink ? 0xFFFAF9F5 : 0xFF141413;
-            muted = ink ? 0xFFA09D96 : 0xFF6C6A64;
-            soft = ink ? 0xFF252320 : 0xFFEFE9DE;
-            line = ink ? 0xFF3A3733 : 0xFFDDD5C9;
-            card = ink ? 0xFF1F1E1B : 0xFFF5F0E8;
-            accent = ink ? 0xFFD98B70 : 0xFFCC785C;
+            muted = ink ? 0xFFB8B4AC : 0xFF4D4B46;
+            soft = ink ? 0xFF252320 : 0xFFE8E0D2;
+            line = ink ? 0xFF4A4640 : 0xFFC4B9A8;
+            card = ink ? 0xFF181715 : 0xFFFFFFFF;
+            accent = ink ? 0xFFE0957A : 0xFFA9583E;
             onAccent = 0xFFFFFFFF;
-            cover = ink ? 0xFF252320 : 0xFFEFE9DE;
-            coverLine = ink ? 0xFF6C6A64 : 0xFFC9BFB0;
-            faint = ink ? 0xFF3A3733 : 0xFFDDD5C9;
+            cover = ink ? 0xFF252320 : 0xFFF5F0E8;
+            coverLine = ink ? 0xFF6C6A64 : 0xFFB3A794;
+            faint = ink ? 0xFF4A4640 : 0xFFC9BFB0;
             stroke = 1f;
             round = 1.2f;
         } else if (mono) {
@@ -109,12 +111,41 @@ final class Ui {
             stroke = 1f;
             round = 1f;
         }
-        serif = Typeface.create("serif", Typeface.NORMAL);
-        serifBold = Typeface.create("serif", Typeface.BOLD);
-        serifItalic = Typeface.create("serif", Typeface.ITALIC);
-        // Monochrome uses the medium weight for small text: thin strokes break up on e-ink.
-        sans = Typeface.create(mono ? "sans-serif-medium" : "sans-serif", Typeface.NORMAL);
-        sansBold = Typeface.create("sans-serif-medium", Typeface.NORMAL);
+        Typeface[] clayFonts = clay ? clayFonts(c) : null;
+        if (clayFonts != null) {
+            // The guide's type: a book serif for headings (Source Serif 4, the closest free face
+            // to Copernicus / Tiempos) and Inter for everything else. Both SIL Open Font Licence.
+            serif = clayFonts[0];
+            serifItalic = clayFonts[1];
+            serifBold = Typeface.create(serif, Typeface.BOLD);
+            sans = clayFonts[2];
+            sansBold = clayFonts[3];
+        } else {
+            serif = Typeface.create("serif", Typeface.NORMAL);
+            serifBold = Typeface.create("serif", Typeface.BOLD);
+            serifItalic = Typeface.create("serif", Typeface.ITALIC);
+            // Monochrome uses the medium weight for small text: thin strokes break up on e-ink.
+            sans = Typeface.create(mono ? "sans-serif-medium" : "sans-serif", Typeface.NORMAL);
+            sansBold = Typeface.create("sans-serif-medium", Typeface.NORMAL);
+        }
+    }
+
+    private static Typeface[] clayCache;
+
+    /** Clay's four faces from the app's assets, loaded once; null if they can't be read. */
+    private static synchronized Typeface[] clayFonts(Context c) {
+        if (clayCache != null) return clayCache;
+        try {
+            android.content.res.AssetManager a = c.getApplicationContext().getAssets();
+            clayCache = new Typeface[]{
+                    Typeface.createFromAsset(a, "fonts/clay_serif.ttf"),
+                    Typeface.createFromAsset(a, "fonts/clay_serif_italic.ttf"),
+                    Typeface.createFromAsset(a, "fonts/clay_sans.ttf"),
+                    Typeface.createFromAsset(a, "fonts/clay_sans_medium.ttf")};
+        } catch (RuntimeException e) {
+            clayCache = null;
+        }
+        return clayCache;
     }
 
     int dp(float v) { return Math.round(v * density); }

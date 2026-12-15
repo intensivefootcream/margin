@@ -217,12 +217,14 @@ public class MainActivity extends Activity {
 
     @Override
     public boolean dispatchTouchEvent(MotionEvent e) {
+        if (palm.drop(e)) return true;
         if (gestures != null) gestures.touch(e);
         return super.dispatchTouchEvent(e);
     }
 
     @Override
     public boolean dispatchGenericMotionEvent(MotionEvent e) {
+        Palm.saw(e);
         if (gestures != null) gestures.hover(e);
         return super.dispatchGenericMotionEvent(e);
     }
@@ -923,6 +925,8 @@ public class MainActivity extends Activity {
         d.getWindow().setLayout(Math.min(w - ui.dp(32), ui.dp(980)), ViewGroup.LayoutParams.WRAP_CONTENT);
     }
 
+    private final Palm.Filter palm = new Palm.Filter();
+
     private void handDialog(String title, String hint, String text, String ink, Entry done) {
         LinearLayout box = ui.col();
         box.setPadding(ui.dp(20), ui.dp(4), ui.dp(20), 0);
@@ -976,6 +980,7 @@ public class MainActivity extends Activity {
                     typeDialog(title, hint, text, "", done);
                 })
                 .setNegativeButton("Cancel", null).show();
+        Palm.guard(d);
         wide(d);
     }
 

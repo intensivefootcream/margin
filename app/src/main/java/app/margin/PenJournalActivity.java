@@ -117,6 +117,21 @@ public class PenJournalActivity extends Activity {
         while (pages.size() < PenJournal.sections(template)) pages.add("");
     }
 
+    private final Palm.Filter palm = new Palm.Filter();
+
+    @Override
+    public boolean dispatchTouchEvent(android.view.MotionEvent e) {
+        // A resting hand must not turn pages or press buttons while you write.
+        if (palm.drop(e)) return true;
+        return super.dispatchTouchEvent(e);
+    }
+
+    @Override
+    public boolean dispatchGenericMotionEvent(android.view.MotionEvent e) {
+        Palm.saw(e);
+        return super.dispatchGenericMotionEvent(e);
+    }
+
     @Override
     protected void onResume() {
         super.onResume();

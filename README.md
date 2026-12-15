@@ -101,7 +101,7 @@ All of them are optional, and **Settings → Permissions** shows each one with w
 
 - **First start:** a short tour shows what's where and helps with the first steps: your book folder, AI (optional) and making Margin your home screen. See it again in **Settings → About**.
 - **Page tabs** sit in a slim bar on the left, with the time, Wi-Fi, battery and **Settings** at its foot. Prefer them along the bottom? **Settings → Screen → Page tabs**.
-- **Themes (Settings → Look):** **Paper** (the default), **Clay** (white with warm cream cards and coral, lovely on colour screens) and **Monochrome** (pure black and white with bolder lines, sharpest on black-and-white e-ink). Each can be light or dark.
+- **Themes (Settings → Look):** **Paper** (the default), **Clay** (the Claude design guide made for e-ink: white paper, warm hairlines, deep coral, Source Serif 4 headings and Inter text) and **Monochrome** (pure black and white with bolder lines, sharpest on black-and-white e-ink). Each can be light or dark.
 - **Gestures (Settings → Gestures):** fingers only, so the pen keeps writing. Each one can be switched off or given another action (lock, clean the screen, notifications, a page, a new task or note, any app).
 
   | Gesture | Does at first |
@@ -119,7 +119,7 @@ All of them are optional, and **Settings → Permissions** shows each one with w
 - **Library:** your books as covers. Search, sort by Recent, A–Z or New, and turn pages by swiping sideways, tapping **Next**, or with page keys. Books you open appear on Home under **Continue reading**.
 - **Tasks from Google Tasks and Microsoft To Do** (switched on in the next update): **Settings → Tasks → + Google Tasks** or **+ Microsoft To Do**, sign in, done. Add as many accounts as you like. Their tasks sit in the same list as Margin's own, with the list's name in small grey letters. Tick, edit or delete them on Home, and choose where new typed tasks go. Home shows tasks that are due today, overdue or undated.
 - **Day summary:** with AI set up, three or four plain sentences under the date sum up your day from your intention, schedule, tasks, books and focus. It changes only when your day does. Switch it off in **Settings → Today → Day summary**. Email isn't included: Margin doesn't read your mail.
-- **Journal:** with a pen, **Journal** opens a paper page to write on. Only the pen writes; fingers turn pages with a sideways swipe (or tap **‹ ›**), add pages with **+ Page**. The **pen box** in the top bar has the pen (tap it again for 5 colours and 3 sizes), a highlighter, an eraser, undo and redo. Margin redraws only where you write, so the page doesn't flash after each stroke. When you write a task or your intention on Home, the writing pad has a slim pen row: the five colours, an eraser, undo and **Clear**. Pick a template in **More** or **Settings → Writing**: Five-minute gratitude, Evening reflection, Morning pages, Daily log, lined or dotted. **To text** asks your AI to read the pages and keeps the text with the journal, so it can be searched and synced.
+- **Journal:** with a pen, **Journal** opens a paper page to write on. Only the pen writes, and a hand resting on the glass is ignored while the pen is near; fingers turn pages with a sideways swipe (or tap **‹ ›**), add pages with **+ Page**. The **pen box** in the top bar has the pen (tap it again for 5 colours and 3 sizes), a highlighter, an eraser, undo and redo. Margin redraws only where you write, so the page doesn't flash after each stroke. When you write a task or your intention on Home, the writing pad has a slim pen row: the five colours, an eraser, undo and **Clear**. Pick a template in **More** or **Settings → Writing**: Five-minute gratitude, Evening reflection, Morning pages, Daily log, lined or dotted. **To text** asks your AI to read the pages and keeps the text with the journal, so it can be searched and synced.
 - **Notes:** **Notebook** opens Boox Notes. **Type a note** and **Journal** open Margin's own paper page. In a note, **✦ AI** can tidy, summarise, find tasks, ask you questions or suggest a next paragraph. **More → Send to Keep or another app** shares it.
 - **Sync notes (Settings):** every save is copied to a **folder** you pick (as Markdown, for Boox Cloud, Dropbox, Drive or Syncthing to carry) and/or to **Notion**, as pages inside a page you choose. Google doesn't offer Keep sync to personal accounts, so Keep is reached with **Send**.
 - **Focus:** choose Reading, Writing or an app, choose minutes, **Start focus**. Margin opens that app; Home shows the minutes left; the app list asks before opening during a session.
@@ -280,6 +280,6 @@ The app uses only the Android framework: no libraries.
 
 ## Licence
 
-[MIT](LICENSE) © intensivefootcream
+[MIT](LICENSE) © intensivefootcream. The Clay theme's fonts, Inter and Source Serif 4, are under the SIL Open Font Licence (in `app/src/main/assets/fonts/`).
 
 <p align="center"><img src="docs/images/logo-128.png" width="64" alt="Margin logo"></p>
