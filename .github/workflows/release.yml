@@ -62,8 +62,10 @@ jobs:
         run: |
           BT=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
           "$BT/apksigner" verify --print-certs out/Margin.apk | tee cert.txt
-          if grep -q "CN=Android Debug" cert.txt; then
-            echo "::error::Signed with the debug key; check the secrets."
+          # Margin's own key. Updates only install over each other when this matches.
+          EXPECTED=cdcc477f8689b4a2123318d0feffd3c3711a4d350d683540f90fdb2347c7a51d
+          if ! grep -qi "SHA-256 digest: $EXPECTED" cert.txt; then
+            echo "::error::Not signed with Margin's key (expected SHA-256 $EXPECTED); check the secrets."
             exit 1
           fi
           "$BT/aapt2" dump badging out/Margin.apk | head -3
