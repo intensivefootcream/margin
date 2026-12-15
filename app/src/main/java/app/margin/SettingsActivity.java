@@ -18,6 +18,7 @@ import android.widget.TextView;
 import android.widget.Toast;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -310,6 +311,9 @@ public class SettingsActivity extends Activity {
                 + "Android asks for your PIN once instead of fingerprint or face. Without it: lock with the power button.",
                 v -> Gestures.openHelperSettings(this)), 4);
         ui.add(col, helpText("Remove Margin later? Switch Screen lock off first (tap it above), then uninstall."), 8);
+        ui.add(col, valueRow("Install updates", getPackageManager().canRequestPackageInstalls() ? "On" : "Off",
+                "Lets Margin install its own new versions from its GitHub page. Without it: download each new Margin.apk yourself.",
+                v -> allowInstalls()), 4);
 
         // AI.
         aiSection(col);
@@ -394,6 +398,23 @@ public class SettingsActivity extends Activity {
         ui.add(col, helpText("No accounts, no ads, no tracking. Notes, tasks and settings live only on this "
                 + "tablet. The only data that leaves it is what you send to the AI provider you set up, "
                 + "directly and encrypted. Free and open source (MIT)."), 8);
+        ui.add(col, caption("Updates"), 18);
+        String ready = Updater.ready(this);
+        long checked = Updater.lastCheck(this);
+        ui.add(col, ui.body(!ready.isEmpty() ? "Margin " + ready + " is ready. You have " + BuildConfig.VERSION_NAME + "."
+                : "You have Margin " + BuildConfig.VERSION_NAME + "." + (checked > 0
+                ? " Up to date when checked " + android.text.format.DateUtils.getRelativeTimeSpanString(checked).toString().toLowerCase(java.util.Locale.ROOT) + "." : "")), 6);
+        ui.add(col, ready.isEmpty() ? ui.button("Check for updates", v -> checkUpdates(true))
+                : ui.solid("Update to " + ready, v -> checkUpdates(true)), 8);
+        String um = Updater.mode(this);
+        ui.add(col, valueRow("Automatic updates", Updater.AUTO.equals(um) ? "Install by itself" : Updater.TELL.equals(um) ? "Tell me" : "Off",
+                "Margin asks its GitHub page for a newer version twice a day. Off: nothing is checked; tap Check for updates now and then.",
+                v -> pickUpdateMode()), 10);
+        if (!getPackageManager().canRequestPackageInstalls()) {
+            ui.add(col, valueRow("Allow Margin to install updates", "Allow",
+                    "Android asks once. Without it: download each new Margin.apk yourself.", v -> allowInstalls()), 4);
+        }
+
         ui.add(col, valueRow("Show the tour again", "8 pages", "What's where in Margin, with the first steps.",
                 v -> TourActivity.open(this)), 10);
         ui.add(col, ui.link("github.com/intensivefootcream/margin", v -> {
@@ -445,7 +466,8 @@ public class SettingsActivity extends Activity {
                 {{"ai", "AI", R.drawable.ic_nav_ask, ai},
                  {"permissions", "Permissions", R.drawable.ic_shield, permSub()}},
                 {{"backup", "Your data", R.drawable.ic_box, "Export, back up, restore"},
-                 {"about", "About", R.drawable.ic_info, "Margin " + BuildConfig.VERSION_NAME}},
+                 {"about", "About", R.drawable.ic_info, "Margin " + BuildConfig.VERSION_NAME
+                         + (Updater.ready(this).isEmpty() ? "" : " · " + Updater.ready(this) + " ready")}},
         };
         for (Object[][] g : groups) {
             LinearLayout card = ui.col();
@@ -468,7 +490,8 @@ public class SettingsActivity extends Activity {
     private String permSub() {
         boolean notes = android.os.Build.VERSION.SDK_INT < 33
                 || checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) == android.content.pm.PackageManager.PERMISSION_GRANTED;
-        boolean[] on = {isHome(), Cal.allowed(this), Usage.allowed(this), Focus.dndAllowed(this), notes, Gestures.helperOn(this)};
+        boolean[] on = {isHome(), Cal.allowed(this), Usage.allowed(this), Focus.dndAllowed(this), notes, Gestures.helperOn(this),
+                getPackageManager().canRequestPackageInstalls()};
         int n = 0;
         for (boolean b : on) if (b) n++;
         return n + " of " + on.length + " on";
@@ -854,6 +877,75 @@ public class SettingsActivity extends Activity {
                     rebuild();
                 })
                 .setNegativeButton("Cancel", null).show();
+    }
+
+    // ---- updates ------------------------------------------------------------
+
+    private void allowInstalls() {
+        try {
+            startActivity(new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:" + getPackageName())));
+        } catch (Exception e) {
+            Gestures.openAppInfo(this);
+        }
+    }
+
+    private void pickUpdateMode() {
+        String[] keys = {Updater.OFF, Updater.TELL, Updater.AUTO};
+        String[] labels = {"Off", "Tell me when there's a new version", "Install by itself while the screen is off"};
+        int cur = Arrays.asList(keys).indexOf(Updater.mode(this));
+        ui.dialog().setTitle("Automatic updates").setSingleChoiceItems(labels, Math.max(0, cur), (d, w) -> {
+            Updater.setMode(this, keys[w]);
+            d.dismiss();
+            if (!Updater.OFF.equals(keys[w]) && !getPackageManager().canRequestPackageInstalls()) allowInstalls();
+            rebuild();
+        }).setNegativeButton("Cancel", null).show();
+    }
+
+    /** Asks GitHub for the newest Margin; when there is one, shows what's new and offers to update. */
+    private void checkUpdates(boolean manual) {
+        if (manual) Toast.makeText(this, "Checking…", Toast.LENGTH_SHORT).show();
+        Updater.check(this, (r, err) -> {
+            if (isFinishing()) return;
+            if (err != null) {
+                ui.dialog().setTitle("Couldn't check").setMessage(err).setPositiveButton("OK", null).show();
+                return;
+            }
+            rebuild();
+            if (!Updater.newer(r.version, BuildConfig.VERSION_NAME) || r.apk.isEmpty()) {
+                Toast.makeText(this, "Margin " + BuildConfig.VERSION_NAME + " is the newest", Toast.LENGTH_SHORT).show();
+                return;
+            }
+            String notes = Updater.plainNotes(r.notes);
+            ui.dialog().setTitle("Margin " + r.version + " is ready")
+                    .setMessage((notes.isEmpty() ? "" : notes + "\n\n") + "Your notes, tasks and settings stay as they are.")
+                    .setPositiveButton("Update now", (d, w) -> updateNow(r))
+                    .setNegativeButton("Later", null).show();
+        });
+    }
+
+    private void updateNow(Updater.Release r) {
+        if (!getPackageManager().canRequestPackageInstalls()) {
+            ui.dialog().setTitle("One permission first")
+                    .setMessage("Android asks once before Margin may install its own updates. Switch on Allow from this source, come back, and tap Update again.")
+                    .setPositiveButton("Allow", (d, w) -> allowInstalls())
+                    .setNegativeButton("Cancel", null).show();
+            return;
+        }
+        android.app.AlertDialog wait = ui.dialog().setTitle("Updating Margin").setMessage("Starting…").setCancelable(false).show();
+        Updater.interactive = true;
+        new Thread(() -> Updater.install(this, r, (msg, failed) -> runOnUiThread(() -> {
+            if (isFinishing()) return;
+            if (failed) {
+                wait.dismiss();
+                ui.dialog().setTitle("The update didn't finish").setMessage(msg)
+                        .setPositiveButton("OK", null)
+                        .setNeutralButton("Get it from GitHub", (d, w) -> {
+                            try { startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(Updater.PAGE))); } catch (Exception ignored) {}
+                        }).show();
+            } else {
+                wait.setMessage(msg + (msg.startsWith("Installing") ? "\n\nMargin closes and opens again by itself." : ""));
+            }
+        })), "margin-update").start();
     }
 
     /** Reads every cover again and says how many it found, so you can see it worked. */

@@ -105,6 +105,7 @@ public class MainActivity extends Activity {
     @Override
     protected void onCreate(Bundle b) {
         super.onCreate(b);
+        Updater.schedule(this);
         if (b != null) tab = b.getString("tab", HOME);
         gestures = new Gestures.Watcher(this, this::gesture);
         getSystemService(LauncherApps.class).registerCallback(appsChanged, main);

@@ -4,6 +4,10 @@
 
     <!-- Only used when you ask the AI something, and only to the provider you chose. -->
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Margin installs its own updates from its GitHub releases (only when you allow it). -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+    <uses-permission android:name="android.permission.UPDATE_PACKAGES_WITHOUT_USER_ACTION" />
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <!-- Lets a swipe down pull Android's notifications or quick settings down. -->
     <uses-permission android:name="android.permission.EXPAND_STATUS_BAR" />
     <!-- Shows "Wi-Fi" or "Offline" next to the battery on Home. -->
@@ -154,6 +158,13 @@
 
         <!-- Optional screen lock for the double-tap gesture: a device admin with one power,
              locking the screen. Off until you switch it on. -->
+        <receiver
+            android:name=".Updater$Done"
+            android:exported="false" />
+        <service
+            android:name=".Updater$Check"
+            android:exported="false"
+            android:permission="android.permission.BIND_JOB_SERVICE" />
         <receiver
             android:name=".LockAdmin"
             android:exported="true"

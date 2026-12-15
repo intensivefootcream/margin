@@ -84,7 +84,7 @@ All of them are optional, and **Settings → Permissions** shows each one with w
 
 | Permission | Why | Required? |
 |---|---|---|
-| Internet | Only to reach the AI provider you set up, Notion, Google Tasks or Microsoft To Do if you connect them, and Open Library if you switch on **Find missing covers online** (titles only) | Optional (nothing connected, no network) |
+| Internet | Only to reach the AI provider you set up, Notion, Google Tasks or Microsoft To Do if you connect them, Open Library if you switch on **Find missing covers online** (titles only), and GitHub when you check for updates | Optional (nothing connected, no network) |
 | Folder access (Android's folder picker) | To list books in the folders you choose. Nothing else on the tablet | Optional |
 | Usage access | To add up minutes in reading and writing apps for "Today so far" | Optional |
 | Do Not Disturb access | To silence notifications during a focus session | Optional |
@@ -93,6 +93,7 @@ All of them are optional, and **Settings → Permissions** shows each one with w
 | Network status | To show "Wi-Fi" or "Offline" next to the battery on Home. Nothing is sent | Automatic (no prompt) |
 | Screen lock (device admin, "force lock" only) | Lets a double-tap lock the screen. Margin can do nothing else with it. After this kind of lock, Android asks for your PIN once | Optional |
 | Expand status bar | Lets a swipe down open notifications or quick settings | Automatic |
+| Install updates | Lets Margin install its own new versions from its GitHub releases, after checking the signature | Optional |
 
 **Privacy:** no account, no analytics, no ads, no Margin server. Notes, tasks, reading history and settings are stored in the app's private storage on the tablet. Your AI and Notion keys are encrypted with the tablet's hardware keystore and never included in backups. Calendar events are read on the tablet and only go to your AI provider for **Plan my day** and the **Day summary**. When you use AI, Margin sends your question (plus, only for the button you pressed, things like your task list or latest notes, and it says so) straight to your provider over HTTPS. The **Day summary** (on when AI is set up, one switch to turn off) sends a short list of today's intention, events, tasks, books and focus minutes. **Read my handwriting** sends a picture of the page or line you wrote. Task accounts sign in on Google's or Microsoft's own page in your browser; Margin keeps only an encrypted sign-in token and talks to them directly. Plain `http://` is only allowed for a server on your own network.
 
@@ -145,6 +146,11 @@ All of them are optional, and **Settings → Permissions** shows each one with w
 <details><summary>The Schedule is empty, or my calendar is missing</summary>
 
 Margin shows calendars that Android syncs on the tablet: Google (Android Settings → Accounts → Google → Calendar sync on), Outlook (Outlook app → Sync calendars) or iCloud and other CalDAV calendars (the free app DAVx⁵). Boox's own Calendar is a notebook: what you write there stays inside it. Choose which calendars appear on Home in **Settings → Today → Schedule**.
+</details>
+
+<details><summary>Updating Margin</summary>
+
+**Settings → About → Check for updates.** Margin asks its GitHub page for the newest release, shows what's new, downloads **Margin.apk**, checks it is Margin signed with the same key, and installs it. Your notes, tasks and settings stay. **Automatic updates** can be **Off** (the default), **Tell me**, or **Install by itself** while the screen is off. Android asks once to **Allow from this source**.
 </details>
 
 <details><summary>"App blocked to protect your device" when installing</summary>

@@ -73,6 +73,17 @@ shot penerase 3
 adb shell input keyevent KEYCODE_BACK
 adb shell am start -n app.margin/.MainActivity --es tab home --ez penJournal false
 sleep 2
+echo "== updates =="
+adb shell am start -n app.margin/.MainActivity --es tab home --es open settings --es section about
+sleep 3
+adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1
+B=$(adb shell cat /sdcard/ui.xml | tr '>' '\n' | grep 'text="Check for updates"' | head -1 | grep -o 'bounds="[^"]*"' | grep -o '[0-9]*' | tr '\n' ' ')
+set -- $B
+if [ $# -ge 4 ]; then adb shell input tap $(( ($1 + $3) / 2 )) $(( ($2 + $4) / 2 )); fi
+shot aboutcheck 1
+shot aboutchecked 5
+adb shell input keyevent KEYCODE_BACK
+curl -s -m 20 -H "Accept: application/vnd.github+json" https://api.github.com/repos/intensivefootcream/margin/releases/latest | grep -o '"tag_name": *"[^"]*"\|"browser_download_url": *"[^"]*apk"'
 echo "== Open Library from the runner (API shape check) =="
 curl -s -m 20 "https://openlibrary.org/search.json?limit=2&fields=cover_i&q=Thinking+Fast+and+Slow" | head -c 300; echo
 curl -s -m 20 -o /dev/null -w "cover http %{http_code} %{size_download} bytes\n" -L "https://covers.openlibrary.org/b/id/8231856-M.jpg"
@@ -90,7 +101,7 @@ adb shell input keyevent KEYCODE_BACK
 adb shell am start -n app.margin/.MainActivity --es tab home --es open settings --es section home
 shot settingshome
 adb shell input keyevent KEYCODE_BACK
-for sec in today reading writing permissions screen gestures ai; do
+for sec in today reading writing permissions screen gestures ai about; do
   adb shell am start -n app.margin/.MainActivity --es tab home --es open settings --es section $sec
   shot settings$sec
   adb shell input keyevent KEYCODE_BACK
