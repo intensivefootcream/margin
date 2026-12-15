@@ -332,6 +332,7 @@ final class Ui {
         s.setVerticalFadingEdgeEnabled(false);
         s.setSmoothScrollingEnabled(false);
         s.setFillViewport(true);
+        s.setVerticalScrollBarEnabled(false);
         return s;
     }
 

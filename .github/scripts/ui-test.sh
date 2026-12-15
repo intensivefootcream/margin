@@ -15,7 +15,7 @@ adb logcat -c
 
 # A local calendar with a few events today, so Home can show its Schedule.
 adb shell pm grant app.margin android.permission.READ_CALENDAR
-adb shell "content insert --uri 'content://com.android.calendar/calendars?caller_is_syncadapter=true&account_name=demo&account_type=LOCAL' --bind account_name:s:demo --bind account_type:s:LOCAL --bind name:s:Demo --bind calendar_displayName:s:Demo --bind calendar_color:i:-16777216 --bind calendar_access_level:i:700 --bind ownerAccount:s:demo --bind visible:i:1 --bind sync_events:i:1"
+adb shell "content insert --uri 'content://com.android.calendar/calendars?caller_is_syncadapter=true&account_name=demo&account_type=LOCAL' --bind account_name:s:demo --bind account_type:s:LOCAL --bind name:s:Demo --bind calendar_displayName:s:Demo --bind calendar_color:i:255 --bind calendar_access_level:i:700 --bind ownerAccount:s:demo --bind visible:i:1 --bind sync_events:i:1"
 CAL=$(adb shell content query --uri content://com.android.calendar/calendars --projection _id | grep -o '_id=[0-9]*' | tail -1 | cut -d= -f2)
 NOW=$(adb shell date +%s | tr -d '\r')
 DAY=$(( NOW - NOW % 86400 ))
@@ -24,7 +24,7 @@ ev() { # title, start hour (UTC, may be fractional *4), minutes
   adb shell "content insert --uri content://com.android.calendar/events --bind calendar_id:i:$CAL --bind title:s:'$1' --bind dtstart:l:$s --bind dtend:l:$e --bind eventTimezone:s:UTC"
 }
 H=$(( (NOW % 86400) / 900 ))  # quarter-hours since midnight
-ev "Seminar: attention and memory" $(( H - 6 )) 60
+ev "Seminar on attention and memory" $(( H - 6 )) 60
 ev "Lunch with Jonas" $(( H + 8 )) 45
 ev "Call with the editor" $(( H + 20 )) 30
 adb shell "content insert --uri content://com.android.calendar/events --bind calendar_id:i:$CAL --bind title:s:'Library books due' --bind dtstart:l:$(( DAY * 1000 )) --bind dtend:l:$(( (DAY + 86400) * 1000 )) --bind allDay:i:1 --bind eventTimezone:s:UTC"
