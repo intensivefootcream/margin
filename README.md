@@ -1,3 +1,184 @@
-# Margin
+<p align="center"><img src="docs/images/banner.png" alt="Margin: a quiet home screen for e-ink tablets" width="100%"></p>
 
-A quiet, paper-style launcher for e-ink tablets. README coming.
+<p align="center">
+  <a href="https://github.com/intensivefootcream/margin/releases/latest"><img src="https://img.shields.io/github/v/release/intensivefootcream/margin?label=Download&color=111111" alt="Download"></a>
+  <a href="#install"><img src="https://img.shields.io/badge/Android-10%2B-111111" alt="Android 10+"></a>
+  <a href="#compatibility"><img src="https://img.shields.io/badge/made%20for-e--ink-B3261E" alt="Made for e-ink"></a>
+  <a href="#build-from-source"><img src="https://img.shields.io/badge/size-130%20KB-111111" alt="130 KB"></a>
+  <a href="#permissions-and-privacy"><img src="https://img.shields.io/badge/tracking-none-111111" alt="No tracking"></a>
+</p>
+
+<p align="center"><b>Turn your Boox (or any e-ink Android tablet) into a calm paper notebook: read more, write more, stay focused.</b></p>
+
+## The problem
+
+E-ink tablets like Boox run full Android. That's their strength, and also why they can feel like any other tablet: a grid of app icons, a Play Store one tap away, and the same pull towards distraction you bought an e-paper device to escape. Reviewers notice it too: TechRadar contrasts the reMarkable, "designed to remove distractions from the creative process", with a Boox that "isn't so discerning" ([TechRadar](https://www.techradar.com/tablets/ereaders/onyx-boox-go-10-3-review)), and Engadget's Note Air6 C review lists "underwhelming software tweaks" and says it can feel like e-paper on top of a regular Android tablet ([Engadget](https://www.engadget.com/2331982/boox-note-air6-c-review/)).
+
+The usual fixes don't quite land. Minimal phone launchers are built for bright, fast LCDs: they scroll, animate and fade, which smears on e-ink. And they know nothing about reading, handwriting, or the apps your e-ink tablet comes with.
+
+## The fix
+
+Margin replaces the home screen with six quiet pages, drawn the way e-ink likes: black on white, no animations, no scrolling lists (you turn pages instead), big touch targets.
+
+```mermaid
+flowchart LR
+    H[Home<br/>today's intention, books, tasks] --> R[Read<br/>your book folder]
+    H --> W[Write<br/>Boox Notes, typed notes, journal]
+    H --> F[Focus<br/>one thing, one timer]
+    H --> A[Ask<br/>AI with your own key]
+    R -- opens in --> N[NeoReader or your reader]
+    W -- Handwrite --> B[Boox Notes]
+    X[Any app: select text] -- Ask Margin --> A
+    A -- plans, tasks, summaries --> H
+```
+
+It prefers Boox's own apps (NeoReader, Notes, Library, Dictionary) and falls back to whatever you use on other e-ink tablets.
+
+## What makes it different
+
+| | Typical Android launcher | Margin |
+|---|---|---|
+| First thing you see | A grid of app icons | Today's date, your intention, your book, your tasks |
+| Long lists | Scroll, fling, fade (smears on e-ink) | Pages you turn, like a book |
+| Motion | Animations and ripples | None: every screen is drawn once |
+| Reading | One more app icon | Your book folder, opened in your reader, "Continue reading" on Home |
+| Writing | One more app icon | Handwriting app one tap away, typed notes and a daily journal built in |
+| Focus | Nothing | A timer that puts apps one step further away, optional Do Not Disturb |
+| AI | Usually none, or tied to the maker's account | Any provider with your own key, or a model on your own computer |
+| Your data | Varies | On the tablet only; no account, no tracking |
+
+## Previews
+
+> These are previews drawn from the app's exact layout and text, not photos of a device. Real screenshots will replace them.
+
+| Home | Read | Ask | Focus |
+|---|---|---|---|
+| <img src="docs/images/preview-home.jpg" width="220" alt="Home"> | <img src="docs/images/preview-read.jpg" width="220" alt="Read"> | <img src="docs/images/preview-ask.jpg" width="220" alt="Ask"> | <img src="docs/images/preview-focus.jpg" width="220" alt="Focus"> |
+| Today at a glance: intention, minutes read and written, books, tasks, shelf | Your library as a list you turn like pages | "Plan my day" turns your tasks into a schedule you can add back to Today | One thing, one big number |
+
+## Install
+
+1. On the tablet, open the [latest release](https://github.com/intensivefootcream/margin/releases/latest) and download **Margin.apk**.
+2. Open it. If Android asks, allow your browser or file manager to **install unknown apps**.
+3. Open **Margin** and tap **Make Margin your home screen** (then choose Margin and **Set as default**).
+4. In **Read**, tap **Choose your books folder** and pick the folder that holds your books (on Boox: **Books**).
+
+If your tablet never offers the home-screen choice, connect it to a computer with USB debugging on and run:
+
+```
+adb shell cmd package set-home-activity app.margin/.MainActivity
+```
+
+To go back to the Boox launcher at any time: **Settings → Apps → Default apps → Home app** (names vary by firmware), or uninstall Margin.
+
+## Permissions and privacy
+
+| Permission | Why | Required? |
+|---|---|---|
+| Internet | Only to send what you ask to the AI provider you set up | Optional (no AI, no network) |
+| Folder access (Android's folder picker) | To list books in the folders you choose. Nothing else on the tablet | Optional |
+| Usage access | To add up minutes in reading and writing apps for "Today so far" | Optional |
+| Do Not Disturb access | To silence notifications during a focus session | Optional |
+| Notifications | A quiet "session done" notice when a focus timer ends | Optional |
+
+**Privacy:** no account, no analytics, no ads, no Margin server. Notes, tasks, reading history and settings are stored in the app's private storage on the tablet. Your AI key is encrypted with the tablet's hardware keystore and never included in backups. When you use AI, Margin sends your question (plus, only for the button you pressed, things like your task list or latest notes, and it says so) straight to your provider over HTTPS. Plain `http://` is only allowed for a server on your own network.
+
+## Usage
+
+- **Home:** tap the intention to write it. Tap a task to tick it, long-press to edit or delete. Tap the date to clean the screen (a quick black flash that clears ghosting). Long-press the date for settings.
+- **Read:** search, sort by Recent, A–Z or Newest files, and turn pages by swiping sideways, tapping **Next**, or with page keys. Books you open appear on Home under **Continue reading**.
+- **Write:** **Handwrite** opens Boox Notes. **Type a note** and **Journal** open Margin's own paper page. In a note, **✦ AI** can tidy, summarise, find tasks, ask you questions or suggest a next paragraph.
+- **Focus:** choose Reading, Writing or an app, choose minutes, **Start focus**. Margin opens that app; Home shows the minutes left; the app list asks before opening during a session.
+- **Ask:** **Plan my day**, **Tidy my notes**, **Reflect on today**, **Weekly review**, or ask anything. Answers can become tasks or notes.
+- **Ask Margin anywhere:** select text in NeoReader, a browser or any app, choose **Ask Margin** from the menu (or Share → Ask Margin): Explain or Define, Summarise, Translate, Questions, or **Save as highlight**.
+- **Apps:** a plain alphabetical list. Long-press an app to put it on the Home shelf, mark it as a reading or writing app, or hide it.
+
+### Setting up AI (optional)
+
+1. **Settings → AI**, choose a provider.
+2. Tap **Get a key**, create a key on the provider's site, and paste it into **Paste your API key**.
+3. Tap **Choose from list** to pick a model your key can use, then **Test**.
+
+| Provider | Key page | Note |
+|---|---|---|
+| Claude (Anthropic) | [console.anthropic.com](https://console.anthropic.com/settings/keys) | Pay per use |
+| OpenAI | [platform.openai.com](https://platform.openai.com/api-keys) | Pay per use |
+| Google Gemini | [aistudio.google.com](https://aistudio.google.com/apikey) | Has a free tier |
+| OpenRouter | [openrouter.ai](https://openrouter.ai/keys) | One key, many models |
+| Other / on my computer | Your server | Any OpenAI-compatible server, e.g. Ollama: `http://<computer-ip>:11434/v1` |
+
+## Troubleshooting
+
+<details><summary>Some apps are missing from the list</summary>
+
+Boox can freeze apps it thinks you don't use, and frozen apps are hidden from other launchers. Open the Boox launcher's app list, find the app's freeze setting and set it to never freeze. Also check **Apps → Hidden** at the bottom of Margin's app list.
+</details>
+
+<details><summary>The tablet keeps going back to the Boox launcher</summary>
+
+Choose Margin again under the system's **Home app** setting, or use the `adb` command in [Install](#install). Some firmware updates reset the default home app.
+</details>
+
+<details><summary>A book opens in the wrong app, or asks every time</summary>
+
+**Settings → Your apps → Reader** and choose your reader. Margin opens books there directly.
+</details>
+
+<details><summary>"Today so far" only shows focus minutes</summary>
+
+Tap **Count minutes read and written** on Home and switch on **Usage access** for Margin. Long-press an app in **Apps** to count it as reading or writing.
+</details>
+
+<details><summary>The AI says the key wasn't accepted, or the model wasn't found</summary>
+
+Check the key has credit on the provider's site, then **Settings → AI → Choose from list** to pick a model your key can use. Model names change; the list always comes from the provider.
+</details>
+
+<details><summary>Ghosting after switching pages</summary>
+
+Tap any page title (or the date on Home) for a quick clean refresh, or turn on **Settings → Look → Clean the screen when changing pages**.
+</details>
+
+## Build from source
+
+Requirements: JDK 17, Android SDK (platform 35, build-tools 35), Gradle 8.14.
+
+```
+gradle :app:assembleRelease
+```
+
+Without signing secrets the build is signed with the debug key. To sign with your own key, set `MARGIN_KEYSTORE` (path) and `MARGIN_KEYSTORE_PASSWORD`.
+
+**Releases are automatic:** push a tag like `v1.1` (it must match `versionName`), and the [Release workflow](.github/workflows/release.yml) builds, signs with the key stored in the repository secrets `MARGIN_KEYSTORE_BASE64` and `MARGIN_KEYSTORE_PASSWORD`, and publishes the release with `Margin.apk` attached. Release notes come from `docs/release-notes/<tag>.md`.
+
+### How the code is organised
+
+| File | What it does |
+|---|---|
+| `MainActivity.java` | The launcher: Home, Read, Write, Focus, Ask and Apps pages and the tab bar |
+| `Ui.java` | Paper/ink palette, type scale and e-ink friendly views (no ripples, no animation) |
+| `Pager.java` | Lists that turn pages instead of scrolling |
+| `Apps.java` | Finds and opens apps; Boox app roles (reader, notes, library…), shelf, hidden apps |
+| `Library.java` | Lists books in the folders you picked and opens them in your reader |
+| `Store.java` | Notes, tasks, recent books and focus log as small JSON files on the device |
+| `Focus.java`, `FocusReceiver.java` | Focus sessions, Do Not Disturb, the end-of-session notice |
+| `Usage.java` | Optional minutes read and written today, from Android's usage history |
+| `Ai.java`, `AiRun.java` | Claude, OpenAI, Gemini, OpenRouter and OpenAI-compatible requests, with your key |
+| `Secret.java` | Encrypts the API key with the Android Keystore |
+| `NoteActivity.java` | The typing page and its AI helpers |
+| `AskActivity.java` | "Ask Margin" from any app's text selection or share menu |
+| `SettingsActivity.java`, `Backup.java` | Settings, export and restore |
+
+The app uses only the Android framework: no libraries.
+
+## Compatibility
+
+- **Built for:** Boox Note Air6 C (Android 16) and other Boox tablets; works on any Android 10+ tablet or phone, e-ink or not.
+- **Tested:** compiled and built on GitHub Actions; the APK's signature and manifest were verified. **Not yet tried on a real device.** Previews are drawn from the layout, not photographed.
+- **Boox app package names** (NeoReader `com.onyx.kreader`, Notes and others) come from public reports; if Margin doesn't find one, choose it in **Settings → Your apps**.
+
+## Licence
+
+[MIT](LICENSE) © intensivefootcream
+
+<p align="center"><img src="docs/images/logo-128.png" width="64" alt="Margin logo"></p>
