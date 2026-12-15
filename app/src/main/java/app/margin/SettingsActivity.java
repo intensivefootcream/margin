@@ -106,8 +106,12 @@ public class SettingsActivity extends Activity {
         }
         ui.add(col, helpText("Boox may put apps it thinks are unused to sleep, which hides them from other "
                 + "launchers. In the Boox app list, set the apps you use to never freeze."), 8);
-        ui.add(col, toggle("Hide Android's button bar", "hideNavBar", Ui.buttonNavigation(this),
-                "Margin's tab bar takes the bottom. Swipe up from the bottom edge to show Back, Home and Recents."), 14);
+        boolean side = p.getBoolean("navSide", true);
+        ui.add(col, valueRow("Page tabs", side ? "Left side" : "Bottom",
+                side ? "A slim bar on the left, so Android's own bar keeps the bottom." : "Along the bottom, like a phone.",
+                v -> { p.edit().putBoolean("navSide", !side).remove("hideNavBar").apply(); rebuild(); }), 14);
+        ui.add(col, toggle("Hide Android's button bar", "hideNavBar", Ui.hideNavDefault(this),
+                "More room on Margin's pages. Swipe up from the bottom edge to show Back, Home and Recents."), 14);
         ui.add(col, toggle("Day summary", "dayBrief", true,
                 "3–4 sentences under the date, written by your AI from your intention, calendar, tasks and reading. "
                 + (Ai.ready(this) ? "" : "Needs AI to be set up.")), 14);
@@ -130,15 +134,15 @@ public class SettingsActivity extends Activity {
 
         // Look.
         section(col, "look", "Look");
-        ui.add(col, helpText("Theme"), 4);
+        ui.add(col, caption("Theme"), 4);
         ui.add(col, themes(), 8);
         ui.add(col, toggle("Dark pages", "ink", false, "White on black. Easier at night, and on some screens."), 8);
-        ui.add(col, helpText("Text size"), 14);
+        ui.add(col, caption("Text size"), 14);
         float sc = p.getFloat("textScale", 1f);
         col.addView(chips(new String[]{"Normal", "Large", "Larger"}, sc > 1.25f ? 2 : sc > 1.05f ? 1 : 0,
                 i -> { p.edit().putFloat("textScale", i == 2 ? 1.3f : i == 1 ? 1.15f : 1f).apply(); rebuild(); }), topMargin(6));
         if (!ui.clay && !ui.mono) {
-            ui.add(col, helpText("Accent (shows in colour on Kaleido screens, grey on black-and-white ones)"), 14);
+            ui.add(col, caption("Accent"), 14);
             String[] acc = {"red", "blue", "green", "none"};
             String a = p.getString("accent", "red");
             int ai = 0;
@@ -180,10 +184,10 @@ public class SettingsActivity extends Activity {
 
         // Goals and activity.
         section(col, "goals", "Daily goals");
-        ui.add(col, helpText("Reading, minutes a day"), 4);
+        ui.add(col, caption("Reading, minutes a day"), 4);
         int[] rg = {15, 30, 45, 60, 90};
         col.addView(numberChips(rg, p.getInt("goalRead", 30), v -> { p.edit().putInt("goalRead", v).apply(); rebuild(); }), topMargin(6));
-        ui.add(col, helpText("Writing, minutes a day"), 14);
+        ui.add(col, caption("Writing, minutes a day"), 14);
         int[] wg = {10, 15, 30, 45, 60};
         col.addView(numberChips(wg, p.getInt("goalWrite", 15), v -> { p.edit().putInt("goalWrite", v).apply(); rebuild(); }), topMargin(6));
         boolean usage = Usage.allowed(this);
@@ -396,10 +400,10 @@ public class SettingsActivity extends Activity {
         ui.add(col, toggle("Read my handwriting", "aiHandwriting", true,
                 "Handwritten tasks, intentions and journal pages are sent to your AI as pictures and come back as text, "
                 + "so the summary, Plan my day and search can use them."), 10);
-        ui.add(col, helpText("Choose a provider"), 14);
+        ui.add(col, caption("Choose a provider"), 14);
         ui.add(col, providerTable(), 8);
         String pv = aiProvider;
-        ui.add(col, helpText("Set up " + Ai.name(pv) + ":  ① Get a key   ② Paste it   ③ Test"), 18);
+        ui.add(col, caption("Set up " + Ai.name(pv) + ":  ① Get a key   ② Paste it   ③ Test"), 18);
 
         if (Ai.CUSTOM.equals(pv)) {
             ui.add(col, helpText("Any server that speaks the OpenAI chat format: Ollama, LM Studio, llama.cpp, "
@@ -819,6 +823,13 @@ public class SettingsActivity extends Activity {
         return valueRow(name, on ? "On" : "Off", help, v -> { p.edit().putBoolean(key, !on).apply(); rebuild(); });
     }
 
+    /** A small heading over a group of choices (chips, themes, the provider table). */
+    private TextView caption(String s) {
+        TextView t = ui.label(s);
+        t.setTag("caption");
+        return t;
+    }
+
     /** Small grey words that explain a setting. */
     private TextView helpText(String s) {
         TextView t = ui.meta(s);
@@ -865,8 +876,10 @@ public class SettingsActivity extends Activity {
                 }
             } else if ("help".equals(t)) {
                 lp.topMargin = ui.dp(prevIsHead ? 10 : "help".equals(pt) ? 8 : 24);
+            } else if ("caption".equals(t)) {
+                lp.topMargin = ui.dp(prevIsHead ? 12 : 28);
             } else {
-                lp.topMargin = ui.dp(prevIsHead ? 12 : "help".equals(pt) ? 10 : 16);
+                lp.topMargin = ui.dp(prevIsHead ? 12 : "caption".equals(pt) ? 10 : "help".equals(pt) ? 10 : 16);
             }
             v.setLayoutParams(lp);
         }

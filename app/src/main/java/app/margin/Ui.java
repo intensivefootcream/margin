@@ -140,6 +140,11 @@ final class Ui {
         }
     }
 
+    /** Android's button bar is tucked away by default only when Margin's tabs take the bottom. */
+    static boolean hideNavDefault(Context c) {
+        return buttonNavigation(c) && !Store.prefs(c).getBoolean("navSide", true);
+    }
+
     /** True when Android shows Back/Home/Recents buttons (not gesture navigation). */
     static boolean buttonNavigation(Context c) {
         try {
@@ -154,7 +159,7 @@ final class Ui {
      * Android's button bar is tucked away (swipe up from the bottom edge to show it).
      */
     static void tuckNavigation(Activity a) {
-        boolean hide = Store.prefs(a).getBoolean("hideNavBar", buttonNavigation(a));
+        boolean hide = Store.prefs(a).getBoolean("hideNavBar", hideNavDefault(a));
         Window w = a.getWindow();
         if (android.os.Build.VERSION.SDK_INT >= 30) {
             WindowInsetsController ic = w.getDecorView() != null ? w.getInsetsController() : null;

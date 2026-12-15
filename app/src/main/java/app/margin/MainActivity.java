@@ -215,14 +215,66 @@ public class MainActivity extends Activity {
         ui = new Ui(this);
         ui.apply(this);
         Ui.tuckNavigation(this);
-        LinearLayout root = ui.col();
-        root.setFitsSystemWindows(true);
         content = new FrameLayout(this);
-        root.addView(content, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
-        root.addView(ui.rule(1));
-        root.addView(nav(), Ui.fill());
-        setContentView(root);
+        if (sideNav()) {
+            // Tabs in a slim bar on the left; Android's own bar keeps the bottom.
+            LinearLayout root = ui.row();
+            root.setGravity(Gravity.TOP);
+            root.setFitsSystemWindows(true);
+            root.addView(rail(), new LinearLayout.LayoutParams(ui.dp(84), ViewGroup.LayoutParams.MATCH_PARENT));
+            View edge = new View(this);
+            edge.setBackgroundColor(ui.clay ? ui.line : ui.fg);
+            root.addView(edge, new LinearLayout.LayoutParams(Math.max(1, ui.dp(ui.mono ? 1.5f : 1)), ViewGroup.LayoutParams.MATCH_PARENT));
+            root.addView(content, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f));
+            setContentView(root);
+        } else {
+            LinearLayout root = ui.col();
+            root.setFitsSystemWindows(true);
+            root.addView(content, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
+            root.addView(ui.rule(1));
+            root.addView(nav(), Ui.fill());
+            setContentView(root);
+        }
         render();
+    }
+
+    /** Tabs on the left (the default) or along the bottom. */
+    boolean sideNav() { return Store.prefs(this).getBoolean("navSide", true); }
+
+    /** The side bar: the six pages from the top, Settings at the foot. */
+    private View rail() {
+        LinearLayout bar = ui.col();
+        bar.setPadding(0, ui.dp(18), 0, ui.dp(14));
+        for (int i = 0; i < TABS.length; i++) {
+            final String t = TABS[i];
+            bar.addView(railCell(TAB_ICONS[i], TAB_NAMES[i], t.equals(tab), v -> go(t)), Ui.fill());
+        }
+        View fill = new View(this);
+        bar.addView(fill, new LinearLayout.LayoutParams(1, 0, 1f));
+        bar.addView(railCell(R.drawable.ic_gear, "Settings", false, v -> SettingsActivity.open(this, null)), Ui.fill());
+        return bar;
+    }
+
+    private View railCell(int icon, String name, boolean on, View.OnClickListener l) {
+        LinearLayout cell = ui.row();
+        cell.setGravity(Gravity.CENTER_VERTICAL);
+        View mark = new View(this);
+        mark.setBackground(on ? ui.box(0, 0, ui.accent, 2) : null);
+        cell.addView(mark, new LinearLayout.LayoutParams(ui.dp(3.5f), ui.dp(34)));
+        LinearLayout c = ui.col();
+        c.setGravity(Gravity.CENTER);
+        c.addView(ui.icon(icon, 24, on ? ui.fg : ui.muted));
+        TextView t = ui.text(name, 11.5f, on ? ui.sansBold : ui.sans, on ? ui.fg : ui.muted);
+        t.setGravity(Gravity.CENTER);
+        t.setSingleLine(true);
+        c.addView(t, ui.margins(Ui.wrap(), 0, 4, 0, 0));
+        cell.addView(c, ui.margins(Ui.weight(1), 0, 0, 3.5f, 0));
+        cell.setMinimumHeight(ui.dp(76));
+        cell.setPadding(0, ui.dp(6), 0, ui.dp(6));
+        cell.setContentDescription(name);
+        ui.press(cell);
+        cell.setOnClickListener(l);
+        return cell;
     }
 
     private View nav() {
@@ -329,7 +381,7 @@ public class MainActivity extends Activity {
         gear.setContentDescription("Margin settings");
         ui.press(gear, null);
         gear.setOnClickListener(v -> SettingsActivity.open(this, null));
-        greet.addView(gear, ui.margins(new LinearLayout.LayoutParams(ui.dp(44), ui.dp(36)), 0, 0, -10, 0));
+        if (!sideNav()) greet.addView(gear, ui.margins(new LinearLayout.LayoutParams(ui.dp(44), ui.dp(36)), 0, 0, -10, 0));
         greet.setPadding(0, ui.dp(20), 0, 0);
         col.addView(greet, Ui.fill());
         TextView date = ui.title(DateFormat.format("d MMMM", now));

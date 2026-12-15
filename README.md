@@ -92,6 +92,9 @@ To go back to the Boox launcher at any time: **Settings → Apps → Default app
 
 ## Usage
 
+- **First start:** a short tour shows what's where and helps with the first steps: your book folder, AI (optional) and making Margin your home screen. See it again in **Settings → About**.
+- **Page tabs** sit in a slim bar on the left, with **Settings** at its foot, so Android's own bar keeps the bottom. Prefer them along the bottom? **Settings → Home screen → Page tabs**.
+- **Themes (Settings → Look):** **Paper** (the default), **Clay** (warm cream and coral, lovely on colour screens) and **Monochrome** (pure black and white with bolder lines, sharpest on black-and-white e-ink). Each can be light or dark.
 - **Home:** **Intention**, **Schedule** (today's calendar), **Tasks**, **Continue reading** and **Progress**, one under the other. With a pen, the intention and new tasks open a writing pad and stay in your handwriting (switch to typing in the pad, or in Settings). Tap a task to tick it, long-press to edit or delete. Tap the date to clean the screen (a quick black flash that clears ghosting). The gear at the top opens Settings, grouped by topic. **Handwrite**, **Type**, **Journal** and **Focus** are one tap away.
 - **Library:** your books as covers. Search, sort by Recent, A–Z or New, and turn pages by swiping sideways, tapping **Next**, or with page keys. Books you open appear on Home under **Continue reading**.
 - **Tasks from Google Tasks and Microsoft To Do** (switched on in the next update): **Settings → Tasks → + Google Tasks** or **+ Microsoft To Do**, sign in, done. Add as many accounts as you like. Their tasks sit in the same list as Margin's own, with the list's name in small grey letters. Tick, edit or delete them on Home, and choose where new typed tasks go. Home shows tasks that are due today, overdue or undated.
@@ -106,17 +109,17 @@ To go back to the Boox launcher at any time: **Settings → Apps → Default app
 
 ### Setting up AI (optional)
 
-1. **Settings → AI**, choose a provider.
+1. **Settings → AI**, pick a provider in the table (Gemini is free to start).
 2. Tap **Get a key**, create a key on the provider's site, and paste it into **Paste your API key**.
 3. Tap **Choose from list** to pick a model your key can use, then **Test**.
 
-| Provider | Key page | Note |
-|---|---|---|
-| Claude (Anthropic) | [console.anthropic.com](https://console.anthropic.com/settings/keys) | Pay per use |
-| OpenAI | [platform.openai.com](https://platform.openai.com/api-keys) | Pay per use |
-| Google Gemini | [aistudio.google.com](https://aistudio.google.com/apikey) | Has a free tier |
-| OpenRouter | [openrouter.ai](https://openrouter.ai/keys) | One key, many models |
-| Other / on my computer | Your server | Any OpenAI-compatible server, e.g. Ollama: `http://<computer-ip>:11434/v1` |
+| Provider | Cost | Good for | Key page |
+|---|---|---|---|
+| **Google Gemini** ⭐ recommended to start | Free to start (daily limits) | Day summary, handwriting, everyday help. Uses Gemini Flash-Lite. Google may use free-tier chats to improve its products | [aistudio.google.com](https://aistudio.google.com/apikey) |
+| Claude (Anthropic) | Pay per use | The best help with reading and writing | [console.anthropic.com](https://console.anthropic.com/settings/keys) |
+| ChatGPT (OpenAI) | Pay per use | Good all-round help | [platform.openai.com](https://platform.openai.com/api-keys) |
+| OpenRouter | Some models free | One key, many AIs | [openrouter.ai](https://openrouter.ai/keys) |
+| Your computer | Free | Fully private (Ollama, LM Studio): `http://<computer-ip>:11434/v1` | Your server |
 
 ## Troubleshooting
 
@@ -152,7 +155,7 @@ Check the key has credit on the provider's site, then **Settings → AI → Choo
 
 <details><summary>Where are Back, Home and Recents?</summary>
 
-With button navigation, Margin tucks Android's button bar away on its own pages so the tab bar can sit at the bottom. Swipe up from the bottom edge to show it. To keep it: **Settings → Home screen → Hide Android's button bar**.
+With the page tabs on the left (the default), Android's bar stays where it is. With the tabs at the bottom and button navigation, Margin tucks Android's bar away on its own pages: swipe up from the bottom edge to show it, or turn off **Settings → Home screen → Hide Android's button bar**.
 </details>
 
 <details><summary>Google says "Google hasn't verified this app"</summary>
@@ -207,6 +210,7 @@ The build is signed with the debug key unless you give it your own.
 | `Ai.java`, `AiRun.java` | Claude, OpenAI, Gemini, OpenRouter and OpenAI-compatible requests, with your key |
 | `Secret.java` | Encrypts the API key with the Android Keystore |
 | `NoteActivity.java` | The typing page and its AI helpers |
+| `TourActivity.java` | The first-use tour and its small drawings |
 | `PenJournal.java`, `PenJournalActivity.java` | The pen journal: pages, templates, eraser, To text |
 | `Ink.java`, `Scribe.java` | Handwriting pad and AI handwriting-to-text |
 | `Brief.java` | The AI day summary under the date |

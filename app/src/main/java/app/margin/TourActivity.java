@@ -87,10 +87,12 @@ public class TourActivity extends Activity {
         top.addView(ui.link(page == PAGES.length - 1 ? "Close" : "Skip", v -> finish()), Ui.wrap());
         col.addView(top, Ui.fill());
 
-        ui.flex(col, 48);
+        // The drawing grows with the screen (a third of its height, within reason).
+        int screen = (int) (getResources().getDisplayMetrics().heightPixels / getResources().getDisplayMetrics().density);
+        ui.flex(col, 120);
         Sketch sk = new Sketch(this, ui, pg[0]);
-        col.addView(sk, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ui.dp(300)));
-        ui.flex(col, 48);
+        col.addView(sk, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ui.dp(Math.max(240, Math.min(440, screen * 0.36f)))));
+        ui.flex(col, 72);
         TextView title = ui.title(pg[1]);
         title.setTextSize(30 * ui.scale);
         ui.add(col, title, 16);
@@ -98,7 +100,7 @@ public class TourActivity extends Activity {
         words.setTextColor(ui.muted);
         ui.add(col, words, 12);
         if (!pg[3].isEmpty()) ui.add(col, ui.button(pg[3], v -> act(pg[0])), 22);
-        ui.flex(col, 80);
+        ui.flex(col, 600);
 
         // Dots and the way on.
         LinearLayout foot = ui.row();
