@@ -132,6 +132,26 @@ public class SettingsActivity extends Activity {
         ui.add(col, toggle("Show Schedule on Home", "showCalendar", true,
                 "Today's events from the calendars on this tablet. Only your AI sees them, for the day summary and Plan my day."), 4);
 
+        // Gestures.
+        section(col, "gestures", "Gestures");
+        if (Gestures.helperWanted(this)) {
+            boolean on = Gestures.helperOn(this);
+            ui.add(col, valueRow("Margin gestures helper", on ? "On" : "Off",
+                    on ? "Lets gestures lock the tablet and open notifications. It reads nothing on your screen."
+                       : "Needed to lock the tablet and open notifications. Tap, then switch on Margin gestures.",
+                    v -> Gestures.openHelperSettings(this)), 6);
+            if (!on) ui.add(col, valueRow("Switch greyed out?", "App info",
+                    "Open App info → ⋮ → Allow restricted settings, then try the helper again.",
+                    v -> Gestures.openAppInfo(this)), 4);
+        }
+        ui.add(col, caption("Fingers"), 18);
+        for (String g : Gestures.ALL) {
+            if (Gestures.PEN2.equals(g)) continue;
+            ui.add(col, gestureRow(g), 4);
+        }
+        ui.add(col, caption("Pen"), 18);
+        ui.add(col, gestureRow(Gestures.PEN2), 4);
+
         // Look.
         section(col, "look", "Look");
         ui.add(col, caption("Theme"), 4);
@@ -331,6 +351,8 @@ public class SettingsActivity extends Activity {
         Object[][][] groups = {
                 {{"home", "Home screen", R.drawable.ic_home_cfg, "Day summary, handwriting, journal, schedule"},
                  {"look", "Look", R.drawable.ic_palette, look},
+                 {"gestures", "Gestures", R.drawable.ic_gesture, "Double-tap: " + Gestures.label(this, Gestures.action(this, Gestures.TAP2))
+                         + " · Pen: " + Gestures.label(this, Gestures.action(this, Gestures.PEN2))},
                  {"apps", "Your apps", R.drawable.ic_nav_apps, "Reader, Boox Notes, Library, calendar"},
                  {"books", "Books", R.drawable.ic_nav_read, Library.hasFolders(this) ? "Your book folders" : "No folder yet"}},
                 {{"goals", "Daily goals", R.drawable.ic_target, "Read " + p.getInt("goalRead", 30) + " min · Write " + p.getInt("goalWrite", 15) + " min"},
@@ -791,6 +813,33 @@ public class SettingsActivity extends Activity {
     }
 
     private View valueRow(String name, String value, View.OnClickListener l) { return valueRow(name, value, null, l); }
+
+    /** One gesture: its name, where to make it, and what it does. Tap to choose another action. */
+    private View gestureRow(String g) {
+        String a = Gestures.action(this, g);
+        String value = Gestures.label(this, a);
+        if (Gestures.needsHelper(a) && !Gestures.helperOn(this)) value += " · needs helper";
+        return valueRow(Gestures.name(g), value, Gestures.hint(g), v -> {
+            String[] keys = Gestures.ACTIONS;
+            String[] labels = new String[keys.length + 1];
+            for (int i = 0; i < keys.length; i++) labels[i] = Gestures.label(this, keys[i]);
+            labels[keys.length] = "Open an app…";
+            ui.dialog().setTitle(Gestures.name(g)).setItems(labels, (d, w) -> {
+                if (w < keys.length) {
+                    Gestures.set(this, g, keys[w]);
+                    rebuild();
+                    return;
+                }
+                List<Apps.App> apps = Apps.load(this);
+                String[] names = new String[apps.size()];
+                for (int i = 0; i < names.length; i++) names[i] = apps.get(i).label;
+                ui.dialog().setTitle("Open which app?").setItems(names, (d2, k) -> {
+                    Gestures.set(this, g, "app:" + apps.get(k).pkg);
+                    rebuild();
+                }).setNegativeButton("Cancel", null).show();
+            }).setNegativeButton("Cancel", null).show();
+        });
+    }
 
     /**
      * One setting: its name with a short note under it on the left, its value on the right.

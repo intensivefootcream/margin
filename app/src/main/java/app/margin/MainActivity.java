@@ -29,6 +29,7 @@ import android.text.TextWatcher;
 import android.text.format.DateFormat;
 import android.view.Gravity;
 import android.view.KeyEvent;
+import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.inputmethod.EditorInfo;
@@ -66,6 +67,7 @@ public class MainActivity extends Activity {
     private Pager<?> pager;
     private TextView clock, battery, focusLeft;
     private final Handler main = new Handler(Looper.getMainLooper());
+    private Gestures.Watcher gestures;
 
     // Ask page state survives page switches.
     private final List<String[]> chat = new ArrayList<>();
@@ -101,6 +103,7 @@ public class MainActivity extends Activity {
     protected void onCreate(Bundle b) {
         super.onCreate(b);
         if (b != null) tab = b.getString("tab", HOME);
+        gestures = new Gestures.Watcher(this, this::gesture);
         getSystemService(LauncherApps.class).registerCallback(appsChanged, main);
         if (Build.VERSION.SDK_INT >= 33) {
             // Back goes to the Home page; on Home it does nothing (this is the home screen).
@@ -190,8 +193,58 @@ public class MainActivity extends Activity {
         // On Home, Back does nothing: this is the home screen.
     }
 
+    // ---- gestures -------------------------------------------------------------
+
+    @Override
+    public boolean dispatchTouchEvent(MotionEvent e) {
+        if (gestures != null) gestures.touch(e);
+        return super.dispatchTouchEvent(e);
+    }
+
+    @Override
+    public boolean dispatchGenericMotionEvent(MotionEvent e) {
+        if (gestures != null) gestures.hover(e);
+        return super.dispatchGenericMotionEvent(e);
+    }
+
+    private void gesture(String g) {
+        String a = Gestures.action(this, g);
+        if ("none".equals(a)) return;
+        if (Gestures.needsHelper(a)) {
+            if (!Gestures.system(a)) helperMissing(g);
+            return;
+        }
+        if (a.startsWith("app:")) {
+            if (!Apps.openPkg(this, a.substring(4))) Toast.makeText(this, "That app isn't installed any more", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        switch (a) {
+            case "clean": Ui.cleanScreen(this); break;
+            case "handwrite": NoteActivity.journal(this); break;
+            case "task": addTask(); break;
+            case "note": NoteActivity.newNote(this, "note"); break;
+            case "settings": SettingsActivity.open(this, null); break;
+            default:
+                for (String t : TABS) if (t.equals(a) && !t.equals(tab)) go(t);
+        }
+    }
+
+    /** A gesture wants to lock the tablet or open notifications, but the helper is off. */
+    private void helperMissing(String g) {
+        ui.dialog().setTitle("Switch on Margin gestures")
+                .setMessage("Android lets only an accessibility helper lock the tablet or open notifications. "
+                        + "Margin's helper does just that, and reads nothing on your screen.\n\n"
+                        + "① Tap Switch on → Margin gestures → On.\n"
+                        + "② Greyed out? App info → ⋮ → Allow restricted settings, then ① again.")
+                .setPositiveButton("Switch on", (d, w) -> Gestures.openHelperSettings(this))
+                .setNeutralButton("App info", (d, w) -> Gestures.openAppInfo(this))
+                .setNegativeButton("Turn this gesture off", (d, w) -> Gestures.set(this, g, "none"))
+                .show();
+    }
+
     @Override
     public boolean dispatchKeyEvent(KeyEvent e) {
+        if (gestures != null && gestures.key(e)) return true;
         if (e.getAction() == KeyEvent.ACTION_DOWN && pager != null) {
             int k = e.getKeyCode();
             if (k == KeyEvent.KEYCODE_PAGE_DOWN) {

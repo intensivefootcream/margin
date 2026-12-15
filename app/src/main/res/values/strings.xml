@@ -4,4 +4,7 @@
     <string name="settings">Margin settings</string>
     <string name="ask_label">Ask Margin</string>
     <string name="focus_channel">Focus sessions</string>
+    <string name="helper_label">Margin gestures</string>
+    <string name="helper_summary">Lock the tablet and open notifications with gestures on Margin\'s pages</string>
+    <string name="helper_desc">Lets your gestures on Margin\'s pages lock the tablet and open notifications, quick settings, recent apps or a screenshot. Margin uses this only for those system buttons. It does not read what is on your screen or what you type, and sends nothing anywhere.</string>
 </resources>

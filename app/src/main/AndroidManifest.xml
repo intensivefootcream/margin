@@ -147,6 +147,21 @@
             </intent-filter>
         </activity>
 
+        <!-- Optional "Margin gestures" helper: lets a gesture lock the tablet or open notifications.
+             Off until you switch it on in Android's accessibility settings. Reads nothing on screen. -->
+        <service
+            android:name=".Helper"
+            android:exported="false"
+            android:label="@string/helper_label"
+            android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
+            <intent-filter>
+                <action android:name="android.accessibilityservice.AccessibilityService" />
+            </intent-filter>
+            <meta-data
+                android:name="android.accessibilityservice"
+                android:resource="@xml/helper" />
+        </service>
+
         <receiver
             android:name=".FocusReceiver"
             android:exported="false" />

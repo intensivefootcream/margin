@@ -87,6 +87,7 @@ To go back to the Boox launcher at any time: **Settings → Apps → Default app
 | Do Not Disturb access | To silence notifications during a focus session | Optional |
 | Notifications | A quiet "session done" notice when a focus timer ends | Optional |
 | Calendar | To show today's events under **Schedule** on Home. Read on the tablet only | Optional |
+| Accessibility ("Margin gestures") | Only to lock the tablet and open notifications, quick settings or recent apps when you make a gesture. It doesn't read your screen or your typing | Optional |
 
 **Privacy:** no account, no analytics, no ads, no Margin server. Notes, tasks, reading history and settings are stored in the app's private storage on the tablet. Your AI and Notion keys are encrypted with the tablet's hardware keystore and never included in backups. Calendar events are read on the tablet and only go to your AI provider for **Plan my day** and the **Day summary**. When you use AI, Margin sends your question (plus, only for the button you pressed, things like your task list or latest notes, and it says so) straight to your provider over HTTPS. The **Day summary** (on when AI is set up, one switch to turn off) sends a short list of today's intention, events, tasks, books and focus minutes. **Read my handwriting** sends a picture of the page or line you wrote. Task accounts sign in on Google's or Microsoft's own page in your browser; Margin keeps only an encrypted sign-in token and talks to them directly. Plain `http://` is only allowed for a server on your own network.
 
@@ -95,6 +96,18 @@ To go back to the Boox launcher at any time: **Settings → Apps → Default app
 - **First start:** a short tour shows what's where and helps with the first steps: your book folder, AI (optional) and making Margin your home screen. See it again in **Settings → About**.
 - **Page tabs** sit in a slim bar on the left, with **Settings** at its foot, so Android's own bar keeps the bottom. Prefer them along the bottom? **Settings → Home screen → Page tabs**.
 - **Themes (Settings → Look):** **Paper** (the default), **Clay** (warm cream and coral, lovely on colour screens) and **Monochrome** (pure black and white with bolder lines, sharpest on black-and-white e-ink). Each can be light or dark.
+- **Gestures (Settings → Gestures):** fingers only, so the pen keeps writing. Each one can be switched off or given another action (lock, clean the screen, notifications, a page, a new task or note, any app).
+
+  | Gesture | Does at first |
+  |---|---|
+  | Double-tap empty space | Locks the tablet |
+  | Pen button, press twice | Opens the journal to handwrite |
+  | Swipe down | Notifications |
+  | Swipe up | Apps |
+  | Tap with two fingers | Cleans the screen |
+  | Press and hold empty space | Nothing (choose one) |
+
+  Locking and notifications need the **Margin gestures** helper: **Settings → Gestures → Margin gestures helper → On**. Without it, every other gesture still works.
 - **Home:** **Intention**, **Schedule** (today's calendar), **Tasks**, **Continue reading** and **Progress**, one under the other. With a pen, the intention and new tasks open a writing pad and stay in your handwriting (switch to typing in the pad, or in Settings). Tap a task to tick it, long-press to edit or delete. Tap the date to clean the screen (a quick black flash that clears ghosting). The gear at the top opens Settings, grouped by topic. **Handwrite**, **Type**, **Journal** and **Focus** are one tap away.
 - **Library:** your books as covers. Search, sort by Recent, A–Z or New, and turn pages by swiping sideways, tapping **Next**, or with page keys. Books you open appear on Home under **Continue reading**.
 - **Tasks from Google Tasks and Microsoft To Do** (switched on in the next update): **Settings → Tasks → + Google Tasks** or **+ Microsoft To Do**, sign in, done. Add as many accounts as you like. Their tasks sit in the same list as Margin's own, with the list's name in small grey letters. Tick, edit or delete them on Home, and choose where new typed tasks go. Home shows tasks that are due today, overdue or undated.
@@ -122,6 +135,16 @@ To go back to the Boox launcher at any time: **Settings → Apps → Default app
 | Your computer | Free | Fully private (Ollama, LM Studio): `http://<computer-ip>:11434/v1` | Your server |
 
 ## Troubleshooting
+
+<details><summary>Double-tap doesn't lock the tablet</summary>
+
+Android lets only an accessibility helper lock the screen. Open **Settings → Gestures → Margin gestures helper** and switch **Margin gestures** on. If the switch is greyed out ("restricted setting"), open **App info** for Margin → **⋮** → **Allow restricted settings**, then switch it on again. Double-tap only counts on empty space, never on a button or a list.
+</details>
+
+<details><summary>The pen button does nothing</summary>
+
+Pens report their button in different ways, and some tablets keep it for their own eraser. Margin listens on its own pages only. If two quick presses do nothing, your pen's button isn't passed to apps; use another gesture for handwriting instead.
+</details>
 
 <details><summary>Some apps are missing from the list</summary>
 
@@ -212,6 +235,7 @@ The build is signed with the debug key unless you give it your own.
 | `NoteActivity.java` | The typing page and its AI helpers |
 | `TourActivity.java` | The first-use tour and its small drawings |
 | `PenJournal.java`, `PenJournalActivity.java` | The pen journal: pages, templates, eraser, To text |
+| `Gestures.java`, `Helper.java` | Finger gestures and the pen button; the optional helper that locks the tablet |
 | `Ink.java`, `Scribe.java` | Handwriting pad and AI handwriting-to-text |
 | `Brief.java` | The AI day summary under the date |
 | `TaskSync.java`, `AuthActivity.java` | Google Tasks and Microsoft To Do accounts: browser sign-in, fetch, tick, add |
