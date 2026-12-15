@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Plain http is allowed by the platform so you can use an AI model on your own
+     computer (Ollama, LM Studio) on your home network. The app itself refuses http
+     for anything that is not a local network address; see Ai.checkUrl(). -->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="true">
+        <trust-anchors>
+            <certificates src="system" />
+        </trust-anchors>
+    </base-config>
+</network-security-config>

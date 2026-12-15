@@ -1,0 +1,59 @@
+plugins {
+    id 'com.android.application'
+}
+
+// Release signing comes from environment variables (locally or from GitHub
+// Actions secrets). Nothing secret is stored in this repository. Without them,
+// the release build is signed with the standard debug key so it still installs.
+def ksFile = System.getenv('MARGIN_KEYSTORE') ?: 'keystore/margin.jks'
+def ksPass = System.getenv('MARGIN_KEYSTORE_PASSWORD')
+def hasReleaseKey = file(ksFile).exists() && ksPass != null
+
+android {
+    namespace 'app.margin'
+    compileSdk 35
+
+    defaultConfig {
+        applicationId 'app.margin'
+        minSdk 29
+        targetSdk 35
+        versionCode 1
+        versionName '1.0'
+    }
+
+    buildFeatures {
+        buildConfig true
+    }
+
+    signingConfigs {
+        if (hasReleaseKey) {
+            release {
+                storeFile file(ksFile)
+                storePassword ksPass
+                keyAlias System.getenv('MARGIN_KEY_ALIAS') ?: 'margin'
+                keyPassword System.getenv('MARGIN_KEY_PASSWORD') ?: ksPass
+            }
+        }
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+            // MARGIN_UNSIGNED=1 builds an unsigned APK, to be signed afterwards with apksigner.
+            signingConfig hasReleaseKey ? signingConfigs.release
+                    : (System.getenv('MARGIN_UNSIGNED') ? null : signingConfigs.debug)
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+
+    lint {
+        abortOnError false
+        checkReleaseBuilds false
+    }
+}
+
+// No libraries: only the Android framework.

@@ -1,0 +1,467 @@
+package app.margin;
+
+import android.app.Activity;
+import android.app.role.RoleManager;
+import android.content.Intent;
+import android.content.SharedPreferences;
+import android.net.Uri;
+import android.os.Bundle;
+import android.provider.Settings;
+import android.text.InputType;
+import android.view.Gravity;
+import android.view.View;
+import android.widget.EditText;
+import android.widget.LinearLayout;
+import android.widget.ScrollView;
+import android.widget.TextView;
+import android.widget.Toast;
+
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+
+/** All settings on one quiet page. */
+public class SettingsActivity extends Activity {
+    private static final int REQ_FOLDER = 30, REQ_HOME = 31;
+
+    private Ui ui;
+    private SharedPreferences p;
+    private ScrollView sv;
+    private final Map<String, View> sections = new HashMap<>();
+    private String jumpTo;
+    private String aiProvider;
+
+    static void open(Activity a, String section) {
+        a.startActivity(new Intent(a, SettingsActivity.class).putExtra("section", section));
+        a.overridePendingTransition(0, 0);
+    }
+
+    @Override
+    protected void onCreate(Bundle b) {
+        super.onCreate(b);
+        p = Store.prefs(this);
+        jumpTo = getIntent().getStringExtra("section");
+        aiProvider = Ai.provider(this);
+        String action = getIntent().getStringExtra("action");
+        if (b == null && "notes".equals(action)) {
+            jumpTo = "backup";
+            startActivityForResult(Backup.createIntent("Margin notes.md", "text/markdown"), Backup.REQ_NOTES);
+        }
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        build();
+    }
+
+    @Override
+    public void finish() {
+        super.finish();
+        overridePendingTransition(0, 0);
+    }
+
+    private void rebuild() {
+        int y = sv == null ? 0 : sv.getScrollY();
+        build();
+        sv.post(() -> sv.scrollTo(0, y));
+    }
+
+    private void build() {
+        ui = new Ui(this);
+        ui.apply(this);
+        sections.clear();
+        sv = ui.scroll();
+        sv.setFitsSystemWindows(true);
+        LinearLayout col = ui.col();
+        col.setPadding(0, 0, 0, ui.dp(48));
+        sv.addView(col);
+
+        LinearLayout bar = ui.row();
+        bar.setPadding(0, ui.dp(20), 0, ui.dp(4));
+        bar.addView(ui.title("Settings"), Ui.weight(1));
+        bar.addView(ui.link("Done", v -> finish()), Ui.wrap());
+        col.addView(bar, Ui.fill());
+
+        // Home screen.
+        section(col, "home", "Home screen");
+        boolean isHome = isHome();
+        ui.add(col, ui.body(isHome ? "Margin is your home screen." : "Margin isn't your home screen yet."), 6);
+        if (!isHome) {
+            ui.add(col, ui.solid("Make Margin my home screen", v -> askForHome()), 10);
+            ui.add(col, ui.meta("If your tablet doesn't offer the choice, connect it to a computer and run:\n"
+                    + "adb shell cmd package set-home-activity app.margin/.MainActivity"), 8);
+        }
+        ui.add(col, ui.meta("Boox may put apps it thinks are unused to sleep, which hides them from other "
+                + "launchers. In the Boox app list, set the apps you use to never freeze."), 8);
+
+        // Look.
+        section(col, "look", "Look");
+        boolean ink = p.getBoolean("ink", false);
+        col.addView(chips(new String[]{"Paper", "Ink (dark)"}, ink ? 1 : 0,
+                i -> { p.edit().putBoolean("ink", i == 1).apply(); rebuild(); }), topMargin(10));
+        ui.add(col, ui.meta("Text size"), 14);
+        float sc = p.getFloat("textScale", 1f);
+        col.addView(chips(new String[]{"Normal", "Large", "Larger"}, sc > 1.25f ? 2 : sc > 1.05f ? 1 : 0,
+                i -> { p.edit().putFloat("textScale", i == 2 ? 1.3f : i == 1 ? 1.15f : 1f).apply(); rebuild(); }), topMargin(6));
+        ui.add(col, ui.meta("Accent (shows in colour on Kaleido screens, grey on black-and-white ones)"), 14);
+        String[] acc = {"red", "blue", "green", "none"};
+        String a = p.getString("accent", "red");
+        int ai = 0;
+        for (int i = 0; i < acc.length; i++) if (acc[i].equals(a)) ai = i;
+        col.addView(chips(new String[]{"Red", "Blue", "Green", "Black"}, ai,
+                i -> { p.edit().putString("accent", acc[i]).apply(); rebuild(); }), topMargin(6));
+        ui.add(col, toggle("Clean the screen when changing pages", "cleanOnPage", false,
+                "A short black flash that clears e-ink ghosting. You can also tap any page title."), 14);
+
+        // Apps for each role.
+        section(col, "apps", "Your apps");
+        ui.add(col, ui.meta("Margin uses Boox's own apps when it finds them. Tap to choose another."), 4);
+        for (String role : Apps.ROLES) {
+            ui.add(col, valueRow(Apps.roleName(role), Apps.roleLabel(this, role), v -> pickRole(role)), 4);
+        }
+
+        // Books.
+        section(col, "books", "Books");
+        List<Uri> folders = Library.folders(this);
+        if (folders.isEmpty()) ui.add(col, ui.body("No book folder chosen yet."), 6);
+        for (Uri f : folders) {
+            ui.add(col, valueRow(Library.folderName(f), "Remove", v -> {
+                Library.forgetFolder(this, f);
+                p.edit().putLong("libraryScanned", 0).apply();
+                rebuild();
+            }), 4);
+        }
+        ui.add(col, ui.button("Add a book folder", v -> {
+            try { startActivityForResult(Library.pickFolderIntent(), REQ_FOLDER); }
+            catch (Exception e) { Toast.makeText(this, "No folder picker on this device", Toast.LENGTH_LONG).show(); }
+        }), 10);
+
+        // Goals and activity.
+        section(col, "goals", "Daily goals");
+        ui.add(col, ui.meta("Reading, minutes a day"), 4);
+        int[] rg = {15, 30, 45, 60, 90};
+        col.addView(numberChips(rg, p.getInt("goalRead", 30), v -> { p.edit().putInt("goalRead", v).apply(); rebuild(); }), topMargin(6));
+        ui.add(col, ui.meta("Writing, minutes a day"), 14);
+        int[] wg = {10, 15, 30, 45, 60};
+        col.addView(numberChips(wg, p.getInt("goalWrite", 15), v -> { p.edit().putInt("goalWrite", v).apply(); rebuild(); }), topMargin(6));
+        boolean usage = Usage.allowed(this);
+        ui.add(col, valueRow("Count my reading and writing", usage ? "On" : "Off", v -> {
+            try { startActivity(Usage.settingsIntent(this)); }
+            catch (Exception e) { startActivity(new Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS)); }
+        }), 14);
+        ui.add(col, ui.meta("Uses Android's Usage access to add up time in reading apps (like NeoReader) and "
+                + "writing apps (like Boox Notes). Without it, Home shows focus time only. Nothing leaves the tablet. "
+                + "Long-press any app in Apps to say whether it counts as reading or writing."), 4);
+
+        // Focus.
+        section(col, "focus", "Focus");
+        boolean dndOk = Focus.dndAllowed(this);
+        ui.add(col, valueRow("Do Not Disturb during focus",
+                p.getBoolean("focusDnd", false) && dndOk ? "On" : "Off", v -> {
+                    if (!dndOk) {
+                        p.edit().putBoolean("focusDnd", true).apply();
+                        startActivity(new Intent(Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS));
+                    } else {
+                        p.edit().putBoolean("focusDnd", !p.getBoolean("focusDnd", false)).apply();
+                        rebuild();
+                    }
+                }), 4);
+        ui.add(col, toggle("Open Apps during focus without asking", "focusAppsOk", false, null), 8);
+
+        // AI.
+        aiSection(col);
+
+        // Backup.
+        section(col, "backup", "Your data");
+        ui.add(col, ui.meta("Everything stays on this tablet. Keep a copy wherever you like."), 4);
+        LinearLayout r = ui.row();
+        r.addView(ui.button("Export notes", v -> startActivityForResult(
+                Backup.createIntent("Margin notes.md", "text/markdown"), Backup.REQ_NOTES)), ui.margins(Ui.weight(1), 0, 0, 6, 0));
+        r.addView(ui.button("Back up all", v -> startActivityForResult(
+                Backup.createIntent("Margin backup " + Store.dayKey(System.currentTimeMillis()) + ".json",
+                        "application/json"), Backup.REQ_EXPORT)), ui.margins(Ui.weight(1), 6, 0, 6, 0));
+        r.addView(ui.button("Restore", v -> startActivityForResult(Backup.openIntent(), Backup.REQ_IMPORT)),
+                ui.margins(Ui.weight(1), 6, 0, 0, 0));
+        ui.add(col, r, 10);
+        ui.add(col, ui.meta("Backups never include your AI keys. Restoring adds notes and tasks to the ones you have."), 8);
+
+        // About.
+        section(col, "about", "About");
+        ui.add(col, ui.body("Margin " + BuildConfig.VERSION_NAME + ". A quiet launcher for e-ink tablets: read more, "
+                + "write more, stay focused and organised."), 6);
+        ui.add(col, ui.meta("No accounts, no ads, no tracking. Notes, tasks and settings live only on this "
+                + "tablet. The only data that leaves it is what you send to the AI provider you set up, "
+                + "directly and encrypted. Free and open source (MIT)."), 8);
+        ui.add(col, ui.link("github.com/intensivefootcream/margin", v -> {
+            try { startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/intensivefootcream/margin"))); }
+            catch (Exception ignored) {}
+        }), 4);
+
+        setContentView(ui.page(sv, 680));
+        if (jumpTo != null) {
+            final String j = jumpTo;
+            jumpTo = null;
+            sv.post(() -> {
+                View s = sections.get(j);
+                if (s != null) sv.scrollTo(0, Math.max(0, s.getTop() - ui.dp(12)));
+            });
+        }
+    }
+
+    // ---- AI -----------------------------------------------------------------
+
+    private void aiSection(LinearLayout col) {
+        section(col, "ai", "AI");
+        ui.add(col, ui.meta("Bring your own key. Margin talks to the provider directly; there is no Margin "
+                + "server. You pay the provider for what you use (usually cents a day)."), 4);
+        String[] names = {"Claude", "OpenAI", "Gemini", "OpenRouter", "Other"};
+        int sel = 0;
+        for (int i = 0; i < Ai.PROVIDERS.length; i++) if (Ai.PROVIDERS[i].equals(aiProvider)) sel = i;
+        col.addView(chips(names, sel, i -> {
+            aiProvider = Ai.PROVIDERS[i];
+            p.edit().putString("aiProvider", aiProvider).apply();
+            rebuild();
+        }), topMargin(10));
+        String pv = aiProvider;
+        ui.add(col, ui.heading(Ai.name(pv)), 14);
+
+        if (Ai.CUSTOM.equals(pv)) {
+            ui.add(col, ui.meta("Any server that speaks the OpenAI chat format: Ollama, LM Studio, llama.cpp, "
+                    + "Mistral, Groq and others. On your home network, http:// works; anywhere else, use https://."), 4);
+            EditText url = ui.field("http://192.168.1.20:11434/v1", false);
+            url.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_URI);
+            url.setText(p.getString("aiBaseUrl", ""));
+            ui.add(col, url, 8);
+            ui.add(col, ui.button("Save address", v -> {
+                p.edit().putString("aiBaseUrl", url.getText().toString().trim()).apply();
+                Toast.makeText(this, "Saved", Toast.LENGTH_SHORT).show();
+                rebuild();
+            }), 8);
+        }
+
+        boolean hasKey = !Ai.key(this, pv).isEmpty();
+        if (hasKey) {
+            String k = Ai.key(this, pv);
+            ui.add(col, valueRow("API key", "•••• " + k.substring(Math.max(0, k.length() - 4)), v ->
+                    ui.dialog().setTitle("API key")
+                            .setItems(new String[]{"Replace key", "Remove key"}, (d, w) -> {
+                                if (w == 0) { Secret.put(this, "key_" + pv, ""); rebuild(); }
+                                else { Secret.put(this, "key_" + pv, ""); rebuild(); }
+                            }).show()), 8);
+        } else {
+            EditText key = ui.field(Ai.CUSTOM.equals(pv) ? "API key (if your server needs one)" : "Paste your API key", false);
+            key.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD);
+            key.setTypeface(ui.sans);
+            ui.add(col, key, 8);
+            LinearLayout kr = ui.row();
+            kr.addView(ui.solid("Save key", v -> {
+                String s = key.getText().toString().trim();
+                if (s.isEmpty()) return;
+                Secret.put(this, "key_" + pv, s);
+                if (Ai.key(this, pv).isEmpty()) {
+                    Toast.makeText(this, "Couldn't store the key securely on this device", Toast.LENGTH_LONG).show();
+                } else Toast.makeText(this, "Key saved, encrypted", Toast.LENGTH_SHORT).show();
+                rebuild();
+            }), ui.margins(Ui.weight(1), 0, 0, 6, 0));
+            String getUrl = Ai.keyUrl(pv);
+            if (!getUrl.isEmpty()) {
+                kr.addView(ui.button("Get a key", v -> {
+                    try { startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(getUrl))); }
+                    catch (Exception e) { Toast.makeText(this, getUrl, Toast.LENGTH_LONG).show(); }
+                }), ui.margins(Ui.weight(1), 6, 0, 0, 0));
+            }
+            ui.add(col, kr, 8);
+        }
+
+        String model = Ai.model(this, pv);
+        ui.add(col, valueRow("Model", model, v -> editModel(pv)), 10);
+        LinearLayout tr = ui.row();
+        tr.addView(ui.button("Choose from list", v -> loadModels(pv)), ui.margins(Ui.weight(1), 0, 0, 6, 0));
+        tr.addView(ui.button("Test", v -> {
+            if (!pv.equals(Ai.provider(this))) p.edit().putString("aiProvider", pv).apply();
+            AiRun.ask(this, ui, "Reply with one short friendly sentence confirming you're connected.",
+                    a -> AiRun.show(this, ui, "Connected", a, "OK", () -> {}, null, null));
+        }), ui.margins(Ui.weight(1), 6, 0, 0, 0));
+        ui.add(col, tr, 8);
+        ui.add(col, ui.meta("Your key is encrypted with this tablet's hardware keystore and is never included "
+                + "in backups. What you ask, and the notes or tasks an action names, are sent to "
+                + Ai.name(pv) + " under its own privacy terms."), 10);
+        ui.add(col, ui.meta("Tip: select text in any app (NeoReader, the browser) and choose “Ask Margin”."), 8);
+    }
+
+    private void editModel(String pv) {
+        EditText e = ui.field(Ai.defaultModel(pv), false);
+        e.setTypeface(ui.sans);
+        e.setText(Ai.model(this, pv));
+        LinearLayout f = ui.col();
+        f.setPadding(ui.dp(20), ui.dp(8), ui.dp(20), 0);
+        f.addView(e);
+        ui.dialog().setTitle("Model name").setView(f)
+                .setPositiveButton("Save", (d, w) -> {
+                    p.edit().putString("aiModel_" + pv, e.getText().toString().trim()).apply();
+                    rebuild();
+                })
+                .setNeutralButton("Default", (d, w) -> { p.edit().remove("aiModel_" + pv).apply(); rebuild(); })
+                .setNegativeButton("Cancel", null).show();
+    }
+
+    private void loadModels(String pv) {
+        Toast.makeText(this, "Asking " + Ai.name(pv) + " for its models…", Toast.LENGTH_SHORT).show();
+        new Thread(() -> {
+            List<String> list = null;
+            String err = null;
+            try { list = Ai.models(this, pv); } catch (Ai.AiException e) { err = e.getMessage(); }
+            final List<String> fl = list;
+            final String fe = err;
+            runOnUiThread(() -> {
+                if (isFinishing()) return;
+                if (fe != null || fl == null || fl.isEmpty()) {
+                    ui.dialog().setTitle("Couldn't load models")
+                            .setMessage(fe != null ? fe : "The provider returned no models.")
+                            .setPositiveButton("OK", null).show();
+                    return;
+                }
+                String[] items = fl.toArray(new String[0]);
+                ui.dialog().setTitle("Choose a model").setItems(items, (d, w) -> {
+                    p.edit().putString("aiModel_" + pv, items[w]).apply();
+                    rebuild();
+                }).setNegativeButton("Cancel", null).show();
+            });
+        }, "margin-models").start();
+    }
+
+    // ---- helpers ------------------------------------------------------------
+
+    private void section(LinearLayout col, String key, String name) {
+        LinearLayout s = ui.col();
+        s.addView(ui.space(30));
+        s.addView(ui.label(name));
+        LinearLayout.LayoutParams lp = Ui.fill();
+        lp.topMargin = ui.dp(8);
+        s.addView(ui.rule(1.5f), lp);
+        col.addView(s, Ui.fill());
+        sections.put(key, s);
+    }
+
+    private LinearLayout.LayoutParams topMargin(float dp) {
+        LinearLayout.LayoutParams lp = Ui.fill();
+        lp.topMargin = ui.dp(dp);
+        return lp;
+    }
+
+    interface Pick { void at(int i); }
+    interface Num { void v(int n); }
+
+    private View chips(String[] labels, int selected, Pick pick) {
+        LinearLayout r = ui.row();
+        for (int i = 0; i < labels.length; i++) {
+            final int k = i;
+            r.addView(ui.chip(labels[i], i == selected, v -> pick.at(k)), ui.margins(Ui.wrap(), 0, 0, 8, 0));
+        }
+        android.widget.HorizontalScrollView h = new android.widget.HorizontalScrollView(this);
+        h.setHorizontalScrollBarEnabled(false);
+        h.setOverScrollMode(View.OVER_SCROLL_NEVER);
+        h.addView(r);
+        return h;
+    }
+
+    private View numberChips(int[] values, int current, Num num) {
+        String[] l = new String[values.length];
+        int sel = -1;
+        for (int i = 0; i < values.length; i++) {
+            l[i] = String.valueOf(values[i]);
+            if (values[i] == current) sel = i;
+        }
+        return chips(l, sel, i -> num.v(values[i]));
+    }
+
+    private View valueRow(String name, String value, View.OnClickListener l) {
+        LinearLayout r = ui.row();
+        r.setMinimumHeight(ui.dp(54));
+        r.setPadding(0, ui.dp(6), 0, ui.dp(6));
+        TextView n = ui.text(name, 17.5f, ui.serif, ui.fg);
+        r.addView(n, Ui.weight(1));
+        TextView v = ui.text(value + "  ›", 15, ui.sans, ui.muted);
+        v.setGravity(Gravity.END);
+        v.setMaxWidth(ui.dp(300));
+        v.setSingleLine(true);
+        v.setEllipsize(android.text.TextUtils.TruncateAt.MIDDLE);
+        r.addView(v, Ui.wrap());
+        ui.press(r);
+        r.setOnClickListener(l);
+        return r;
+    }
+
+    private View toggle(String name, String key, boolean def, String help) {
+        boolean on = p.getBoolean(key, def);
+        LinearLayout c = ui.col();
+        c.addView(valueRow(name, on ? "On" : "Off", v -> { p.edit().putBoolean(key, !on).apply(); rebuild(); }));
+        if (help != null) c.addView(ui.meta(help));
+        return c;
+    }
+
+    private void pickRole(String role) {
+        List<Apps.App> all = Apps.load(this);
+        String[] names = new String[all.size() + 1];
+        names[0] = "Automatic (Boox app if installed)";
+        for (int i = 0; i < all.size(); i++) names[i + 1] = all.get(i).label;
+        ui.dialog().setTitle(Apps.roleName(role)).setItems(names, (d, w) -> {
+            if (w == 0) p.edit().remove("role_" + role).apply();
+            else Apps.setRole(this, role, all.get(w - 1).pkg);
+            rebuild();
+        }).setNegativeButton("Cancel", null).show();
+    }
+
+    private boolean isHome() {
+        RoleManager rm = getSystemService(RoleManager.class);
+        return rm != null && rm.isRoleAvailable(RoleManager.ROLE_HOME) && rm.isRoleHeld(RoleManager.ROLE_HOME);
+    }
+
+    private void askForHome() {
+        RoleManager rm = getSystemService(RoleManager.class);
+        try {
+            if (rm != null && rm.isRoleAvailable(RoleManager.ROLE_HOME)) {
+                startActivityForResult(rm.createRequestRoleIntent(RoleManager.ROLE_HOME), REQ_HOME);
+                return;
+            }
+        } catch (Exception ignored) {}
+        try { startActivity(new Intent(Settings.ACTION_HOME_SETTINGS)); }
+        catch (Exception e) { startActivity(new Intent(Settings.ACTION_SETTINGS)); }
+    }
+
+    @Override
+    protected void onActivityResult(int req, int res, Intent data) {
+        super.onActivityResult(req, res, data);
+        if (req == REQ_HOME && res != RESULT_OK && !isHome()) {
+            // Some devices ignore the role dialog: fall back to the system Home setting.
+            try { startActivity(new Intent(Settings.ACTION_HOME_SETTINGS)); } catch (Exception ignored) {}
+            return;
+        }
+        if (res != RESULT_OK || data == null || data.getData() == null) return;
+        Uri u = data.getData();
+        try {
+            switch (req) {
+                case REQ_FOLDER:
+                    Library.keepFolder(this, u);
+                    p.edit().putLong("libraryScanned", 0).apply();
+                    break;
+                case Backup.REQ_NOTES:
+                    Backup.writeTo(this, u, Backup.notesMarkdown(this));
+                    Toast.makeText(this, "Notes exported", Toast.LENGTH_SHORT).show();
+                    break;
+                case Backup.REQ_EXPORT:
+                    Backup.writeTo(this, u, Backup.everything(this));
+                    Toast.makeText(this, "Backup saved", Toast.LENGTH_SHORT).show();
+                    break;
+                case Backup.REQ_IMPORT:
+                    Backup.restore(this, Backup.readFrom(this, u));
+                    Toast.makeText(this, "Restored", Toast.LENGTH_SHORT).show();
+                    break;
+                default:
+            }
+        } catch (Exception e) {
+            Toast.makeText(this, "That didn't work: " + e.getMessage(), Toast.LENGTH_LONG).show();
+        }
+    }
+}

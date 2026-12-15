@@ -1,0 +1,335 @@
+package app.margin;
+
+import android.app.Activity;
+import android.app.AlertDialog;
+import android.content.Context;
+import android.content.SharedPreferences;
+import android.content.res.ColorStateList;
+import android.graphics.Color;
+import android.graphics.Paint;
+import android.graphics.Typeface;
+import android.graphics.drawable.ColorDrawable;
+import android.graphics.drawable.Drawable;
+import android.graphics.drawable.GradientDrawable;
+import android.graphics.drawable.StateListDrawable;
+import android.text.InputType;
+import android.util.TypedValue;
+import android.view.Gravity;
+import android.view.View;
+import android.view.ViewGroup;
+import android.view.Window;
+import android.view.WindowInsetsController;
+import android.widget.EditText;
+import android.widget.FrameLayout;
+import android.widget.LinearLayout;
+import android.widget.ScrollView;
+import android.widget.TextView;
+
+/**
+ * Everything visual lives here: the paper palette, the type scale and small
+ * factory methods for e-ink friendly views. E-ink rules followed everywhere:
+ * pure black on white (or the inverse), no animations, no ripples, no shadows,
+ * thin rules instead of cards, big touch targets.
+ */
+final class Ui {
+    final Context c;
+    final float density;
+    final float scale;
+    final boolean ink;
+    final int bg, fg, muted, soft, accent;
+    final Typeface serif, serifBold, serifItalic, sans, sansBold;
+
+    Ui(Context c) {
+        this.c = c;
+        SharedPreferences p = Store.prefs(c);
+        density = c.getResources().getDisplayMetrics().density;
+        scale = p.getFloat("textScale", 1f);
+        ink = p.getBoolean("ink", false);
+        bg = ink ? Color.BLACK : Color.WHITE;
+        fg = ink ? Color.WHITE : Color.BLACK;
+        muted = ink ? 0xFFB0B0B0 : 0xFF4A4A4A;
+        soft = ink ? 0xFF2A2A2A : 0xFFE4E4E4;
+        String a = p.getString("accent", "red");
+        switch (a) {
+            case "blue": accent = ink ? 0xFF8FB4FF : 0xFF1D4E9E; break;
+            case "green": accent = ink ? 0xFF8FD19E : 0xFF2C6B3A; break;
+            case "none": accent = fg; break;
+            default: accent = ink ? 0xFFFF8A80 : 0xFFB3261E;
+        }
+        serif = Typeface.create("serif", Typeface.NORMAL);
+        serifBold = Typeface.create("serif", Typeface.BOLD);
+        serifItalic = Typeface.create("serif", Typeface.ITALIC);
+        sans = Typeface.create("sans-serif", Typeface.NORMAL);
+        sansBold = Typeface.create("sans-serif-medium", Typeface.NORMAL);
+    }
+
+    int dp(float v) { return Math.round(v * density); }
+
+    /** Paints the window: paper or ink, status bar to match. */
+    void apply(Activity a) {
+        Window w = a.getWindow();
+        w.setBackgroundDrawable(new ColorDrawable(bg));
+        w.setStatusBarColor(bg);
+        w.setNavigationBarColor(bg);
+        WindowInsetsController ic = w.getInsetsController();
+        if (ic != null) {
+            int mask = WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS
+                    | WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS;
+            ic.setSystemBarsAppearance(ink ? 0 : mask, mask);
+        }
+    }
+
+    int dialogTheme() {
+        return ink ? AlertDialog.THEME_DEVICE_DEFAULT_DARK : AlertDialog.THEME_DEVICE_DEFAULT_LIGHT;
+    }
+
+    AlertDialog.Builder dialog() { return new AlertDialog.Builder(c, dialogTheme()); }
+
+    // ---- text ---------------------------------------------------------------
+
+    TextView text(CharSequence s, float sp, Typeface tf, int color) {
+        TextView t = new TextView(c);
+        t.setText(s);
+        t.setTextSize(TypedValue.COMPLEX_UNIT_SP, sp * scale);
+        t.setTypeface(tf);
+        t.setTextColor(color);
+        t.setIncludeFontPadding(true);
+        return t;
+    }
+
+    /** Big serif page title. */
+    TextView title(CharSequence s) {
+        TextView t = text(s, 34, serif, fg);
+        t.setLetterSpacing(-0.01f);
+        return t;
+    }
+
+    /** Serif heading inside a page. */
+    TextView heading(CharSequence s) { return text(s, 22, serif, fg); }
+
+    /** Small spaced capitals that name a section. */
+    TextView label(CharSequence s) {
+        TextView t = text(s.toString().toUpperCase(), 12, sansBold, muted);
+        t.setLetterSpacing(0.14f);
+        return t;
+    }
+
+    TextView body(CharSequence s) {
+        TextView t = text(s, 18, serif, fg);
+        t.setLineSpacing(0, 1.25f);
+        return t;
+    }
+
+    TextView meta(CharSequence s) { return text(s, 13.5f, sans, muted); }
+
+    /** Underlined text that acts like a link. */
+    TextView link(CharSequence s, View.OnClickListener l) {
+        TextView t = text(s, 15, sansBold, fg);
+        t.setPaintFlags(t.getPaintFlags() | Paint.UNDERLINE_TEXT_FLAG);
+        t.setPadding(dp(4), dp(10), dp(4), dp(10));
+        press(t);
+        t.setOnClickListener(l);
+        return t;
+    }
+
+    // ---- shapes -------------------------------------------------------------
+
+    GradientDrawable box(int stroke, float strokeDp, int fill, float radiusDp) {
+        GradientDrawable g = new GradientDrawable();
+        g.setColor(fill);
+        if (strokeDp > 0) g.setStroke(Math.max(1, dp(strokeDp)), stroke);
+        g.setCornerRadius(dp(radiusDp));
+        return g;
+    }
+
+    /** Pressed feedback without ripples: a flat grey that e-ink can draw in one pass. */
+    void press(View v) { press(v, null); }
+
+    void press(View v, Drawable normal) {
+        StateListDrawable s = new StateListDrawable();
+        s.addState(new int[]{android.R.attr.state_pressed}, new ColorDrawable(soft));
+        s.addState(new int[]{}, normal != null ? normal : new ColorDrawable(Color.TRANSPARENT));
+        v.setBackground(s);
+        v.setClickable(true);
+        v.setFocusable(true);
+    }
+
+    View rule() { return rule(1); }
+
+    View rule(float thickDp) {
+        View v = new View(c);
+        v.setBackgroundColor(fg);
+        v.setLayoutParams(new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+                Math.max(1, dp(thickDp))));
+        return v;
+    }
+
+    View space(float hDp) {
+        View v = new View(c);
+        v.setLayoutParams(new LinearLayout.LayoutParams(1, dp(hDp)));
+        return v;
+    }
+
+    // ---- controls -----------------------------------------------------------
+
+    /** Outlined button: black frame on paper, grey when pressed. */
+    TextView button(CharSequence s, View.OnClickListener l) {
+        TextView t = text(s, 16, sansBold, fg);
+        t.setGravity(Gravity.CENTER);
+        t.setMinHeight(dp(52 * Math.min(scale, 1.2f)));
+        t.setPadding(dp(18), dp(10), dp(18), dp(10));
+        StateListDrawable st = new StateListDrawable();
+        st.addState(new int[]{android.R.attr.state_pressed}, box(fg, 1.5f, soft, 6));
+        st.addState(new int[]{}, box(fg, 1.5f, bg, 6));
+        t.setBackground(st);
+        t.setClickable(true);
+        t.setFocusable(true);
+        t.setOnClickListener(l);
+        return t;
+    }
+
+    /** Filled button for the one main action on a screen. */
+    TextView solid(CharSequence s, View.OnClickListener l) {
+        TextView t = text(s, 16, sansBold, bg);
+        t.setGravity(Gravity.CENTER);
+        t.setMinHeight(dp(52 * Math.min(scale, 1.2f)));
+        t.setPadding(dp(18), dp(10), dp(18), dp(10));
+        StateListDrawable st = new StateListDrawable();
+        st.addState(new int[]{android.R.attr.state_pressed}, box(fg, 1.5f, muted, 6));
+        st.addState(new int[]{}, box(fg, 1.5f, fg, 6));
+        t.setBackground(st);
+        t.setClickable(true);
+        t.setFocusable(true);
+        t.setOnClickListener(l);
+        return t;
+    }
+
+    /** A small selectable chip; selected chips are filled. */
+    TextView chip(CharSequence s, boolean selected, View.OnClickListener l) {
+        TextView t = text(s, 14.5f, sansBold, selected ? bg : fg);
+        t.setGravity(Gravity.CENTER);
+        t.setMinHeight(dp(42));
+        t.setMinWidth(dp(54));
+        t.setPadding(dp(14), dp(6), dp(14), dp(6));
+        t.setBackground(box(fg, 1.2f, selected ? fg : bg, 21));
+        t.setClickable(true);
+        t.setOnClickListener(l);
+        return t;
+    }
+
+    EditText field(CharSequence hint, boolean multiLine) {
+        EditText e = new EditText(c);
+        e.setHint(hint);
+        e.setTextColor(fg);
+        e.setHintTextColor(muted);
+        e.setTypeface(serif);
+        e.setTextSize(TypedValue.COMPLEX_UNIT_SP, 18 * scale);
+        e.setBackground(box(fg, 1.2f, bg, 4));
+        e.setPadding(dp(14), dp(12), dp(14), dp(12));
+        e.setBackgroundTintList(ColorStateList.valueOf(fg));
+        if (multiLine) {
+            e.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_MULTI_LINE
+                    | InputType.TYPE_TEXT_FLAG_CAP_SENTENCES);
+            e.setGravity(Gravity.TOP | Gravity.START);
+            e.setMinLines(3);
+        } else {
+            e.setSingleLine(true);
+            e.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_SENTENCES);
+        }
+        return e;
+    }
+
+    // ---- layout -------------------------------------------------------------
+
+    LinearLayout col() {
+        LinearLayout l = new LinearLayout(c);
+        l.setOrientation(LinearLayout.VERTICAL);
+        return l;
+    }
+
+    LinearLayout row() {
+        LinearLayout l = new LinearLayout(c);
+        l.setOrientation(LinearLayout.HORIZONTAL);
+        l.setGravity(Gravity.CENTER_VERTICAL);
+        return l;
+    }
+
+    static LinearLayout.LayoutParams wrap() {
+        return new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT);
+    }
+
+    static LinearLayout.LayoutParams fill() {
+        return new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT);
+    }
+
+    static LinearLayout.LayoutParams weight(float w) {
+        return new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, w);
+    }
+
+    LinearLayout.LayoutParams margins(LinearLayout.LayoutParams lp, float l, float t, float r, float b) {
+        lp.setMargins(dp(l), dp(t), dp(r), dp(b));
+        return lp;
+    }
+
+    /** Adds a view with a top margin. */
+    <V extends View> V add(LinearLayout parent, V v, float topDp) {
+        LinearLayout.LayoutParams lp = fill();
+        lp.topMargin = dp(topDp);
+        parent.addView(v, lp);
+        return v;
+    }
+
+    /** A scroll view that never shows glow, fades or animated flings. */
+    ScrollView scroll() {
+        ScrollView s = new ScrollView(c);
+        s.setOverScrollMode(View.OVER_SCROLL_NEVER);
+        s.setVerticalFadingEdgeEnabled(false);
+        s.setSmoothScrollingEnabled(false);
+        s.setFillViewport(true);
+        return s;
+    }
+
+    /** Wraps content in a centred column, like a printed page with margins. */
+    FrameLayout page(View content, int maxWidthDp) {
+        CenterColumn f = new CenterColumn(c, dp(maxWidthDp), dp(24));
+        f.addView(content, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.MATCH_PARENT));
+        return f;
+    }
+
+    /** A frame that keeps its child no wider than a comfortable reading measure. */
+    static final class CenterColumn extends FrameLayout {
+        private final int max, minPad;
+
+        CenterColumn(Context c, int max, int minPad) {
+            super(c);
+            this.max = max;
+            this.minPad = minPad;
+        }
+
+        @Override
+        protected void onMeasure(int w, int h) {
+            int width = MeasureSpec.getSize(w);
+            int pad = Math.max(minPad, (width - max) / 2);
+            if (getPaddingLeft() != pad) setPadding(pad, getPaddingTop(), pad, getPaddingBottom());
+            super.onMeasure(w, h);
+        }
+    }
+
+    /**
+     * E-ink "clean": flash the screen black then back, which makes most e-ink
+     * controllers do a full refresh and clears ghosting.
+     */
+    static void cleanScreen(Activity a) {
+        final View flash = new View(a);
+        flash.setBackgroundColor(Color.BLACK);
+        final ViewGroup root = a.findViewById(android.R.id.content);
+        if (root == null) return;
+        root.addView(flash, new ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.MATCH_PARENT));
+        flash.postDelayed(() -> flash.setBackgroundColor(Color.WHITE), 160);
+        flash.postDelayed(() -> root.removeView(flash), 320);
+    }
+}

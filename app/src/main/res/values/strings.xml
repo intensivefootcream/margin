@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Margin</string>
+    <string name="settings">Margin settings</string>
+    <string name="ask_label">Ask Margin</string>
+    <string name="focus_channel">Focus sessions</string>
+</resources>
