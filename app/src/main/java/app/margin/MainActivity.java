@@ -1244,7 +1244,10 @@ public class MainActivity extends Activity {
                             render();
                         }).setNegativeButton("Keep", null).show())
                 .setPositiveButton("Add a folder", (d, w) -> pickFolder())
-                .setNeutralButton("Look for new books", (d, w) -> scan(true))
+                .setNeutralButton("Refresh books and covers", (d, w) -> {
+                    Covers.clear(this);
+                    scan(true);
+                })
                 .setNegativeButton("Close", null).show();
     }
 

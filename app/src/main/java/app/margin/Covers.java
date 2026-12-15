@@ -50,6 +50,18 @@ final class Covers {
 
     static String key(String uri) { return Integer.toHexString(uri.hashCode()); }
 
+    /** Forgets every cover, so each book's cover is read from its file again. */
+    static void clear(Context c) {
+        MEM.evictAll();
+        synchronized (NONE) { NONE.clear(); }
+        File dir = new File(c.getApplicationContext().getCacheDir(), "covers");
+        File[] files = dir.listFiles();
+        if (files != null) for (File f : files) {
+            //noinspection ResultOfMethodCallIgnored
+            f.delete();
+        }
+    }
+
     /** Calls back on the main thread with the cover, or never if there is none. */
     static void load(Context c, String uri, String ext, Got got) {
         final String k = key(uri);

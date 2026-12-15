@@ -158,6 +158,11 @@ Boox can freeze apps it thinks you don't use, and frozen apps are hidden from ot
 Choose Margin again under the system's **Home app** setting, or use the `adb` command in [Install](#install). Some firmware updates reset the default home app.
 </details>
 
+<details><summary>A book or its cover is missing or out of date</summary>
+
+In **Library**, tap **Folders** → **Refresh books and covers**. Margin reads every book folder again and makes each cover afresh from the book file. EPUB, CBZ and PDF files have covers; other formats get a drawn paper cover.
+</details>
+
 <details><summary>Notebook or Boox Library opens the wrong screen</summary>
 
 Boox keeps Notes and Library inside its own home app, and their screen names vary by firmware. Open **Settings → Writing → Find Boox screens**, tap **Try it** on a few, then **Use for Notebook** or **Use for Library** on the one that works.
