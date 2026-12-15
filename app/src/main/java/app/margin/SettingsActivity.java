@@ -28,6 +28,8 @@ public class SettingsActivity extends Activity {
     private SharedPreferences p;
     private ScrollView sv;
     private final Map<String, View> sections = new HashMap<>();
+    private final Map<String, String> names = new HashMap<>();
+    /** The one group this page shows; null shows the list of groups. */
     private String jumpTo;
     private String aiProvider;
 
@@ -78,10 +80,18 @@ public class SettingsActivity extends Activity {
         sv.addView(col);
 
         LinearLayout bar = ui.row();
+        bar.setGravity(Gravity.CENTER_VERTICAL);
         bar.setPadding(0, ui.dp(20), 0, ui.dp(4));
-        bar.addView(ui.title("Settings"), Ui.weight(1));
+        TextView pageTitle = ui.title("Settings");
+        bar.addView(pageTitle, Ui.weight(1));
         bar.addView(ui.link("Done", v -> finish()), Ui.wrap());
         col.addView(bar, Ui.fill());
+
+        if (jumpTo == null) {
+            index(col);
+            setContentView(ui.page(sv, 680));
+            return;
+        }
 
         // Home screen.
         section(col, "home", "Home screen");
@@ -94,6 +104,8 @@ public class SettingsActivity extends Activity {
         }
         ui.add(col, ui.meta("Boox may put apps it thinks are unused to sleep, which hides them from other "
                 + "launchers. In the Boox app list, set the apps you use to never freeze."), 8);
+        ui.add(col, toggle("Hide Android's button bar", "hideNavBar", Ui.buttonNavigation(this),
+                "Margin's tab bar takes the bottom. Swipe up from the bottom edge to show Back, Home and Recents."), 14);
         ui.add(col, toggle("Write by hand on Home", "handInput", Ink.penPresent(),
                 "Intention and tasks open a writing pad for the pen. Off: type them."), 14);
         ui.add(col, toggle("Show Schedule on Home", "showCalendar", true,
@@ -240,15 +252,80 @@ public class SettingsActivity extends Activity {
             catch (Exception ignored) {}
         }), 4);
 
-        setContentView(ui.page(sv, 680));
-        if (jumpTo != null) {
-            final String j = jumpTo;
-            jumpTo = null;
-            sv.post(() -> {
-                View s = sections.get(j);
-                if (s != null) sv.scrollTo(0, Math.max(0, s.getTop() - ui.dp(12)));
-            });
+        // Show only the chosen group, under its own title.
+        String key = null;
+        for (int i = 0; i < col.getChildCount(); ) {
+            View ch = col.getChildAt(i);
+            if (ch == bar) { i++; continue; }
+            for (Map.Entry<String, View> e : sections.entrySet()) if (e.getValue() == ch) key = e.getKey();
+            if (!jumpTo.equals(key) || ch == sections.get(jumpTo)) col.removeViewAt(i);
+            else i++;
         }
+        String name = names.get(jumpTo);
+        if (name != null) pageTitle.setText(name);
+        col.addView(ui.space(8), 1);
+        setContentView(ui.page(sv, 680));
+    }
+
+    /** The list of groups: each one a row with an icon, a name and what it holds. */
+    private void index(LinearLayout col) {
+        String ai = Ai.ready(this) ? Ai.name(Ai.provider(this)) : "Not set up";
+        String sync = Sync.notionOn(this) && Sync.folder(this) != null ? "Notion and a folder"
+                : Sync.notionOn(this) ? "Notion" : Sync.folder(this) != null ? "Folder: " + Sync.folderName(this) : "Off";
+        String look = (p.getBoolean("ink", false) ? "Ink" : "Paper") + " · " + accentName();
+        Object[][][] groups = {
+                {{"home", "Home screen", R.drawable.ic_home_cfg, "Navigation bar, handwriting, schedule"},
+                 {"look", "Look", R.drawable.ic_palette, look},
+                 {"apps", "Your apps", R.drawable.ic_nav_apps, "Reader, Boox Notes, Library, calendar"},
+                 {"books", "Books", R.drawable.ic_nav_read, Library.hasFolders(this) ? "Your book folders" : "No folder yet"}},
+                {{"goals", "Daily goals", R.drawable.ic_target, "Read " + p.getInt("goalRead", 30) + " min · Write " + p.getInt("goalWrite", 15) + " min"},
+                 {"focus", "Focus", R.drawable.ic_nav_focus, "Timer and Do Not Disturb"}},
+                {{"ai", "AI", R.drawable.ic_nav_ask, ai},
+                 {"sync", "Sync notes", R.drawable.ic_cloud, sync}},
+                {{"backup", "Your data", R.drawable.ic_box, "Export, back up, restore"},
+                 {"about", "About", R.drawable.ic_info, "Margin " + BuildConfig.VERSION_NAME}},
+        };
+        for (Object[][] g : groups) {
+            LinearLayout card = ui.col();
+            card.setBackground(ui.box(ui.muted, 1f, ui.bg, 14));
+            card.setPadding(ui.dp(4), ui.dp(4), ui.dp(4), ui.dp(4));
+            for (int i = 0; i < g.length; i++) {
+                Object[] it = g[i];
+                if (i > 0) {
+                    View line = new View(this);
+                    line.setBackgroundColor(ui.soft);
+                    card.addView(line, ui.margins(new LinearLayout.LayoutParams(android.view.ViewGroup.LayoutParams.MATCH_PARENT,
+                            Math.max(1, ui.dp(1))), 58, 0, 12, 0));
+                }
+                card.addView(indexRow((String) it[0], (String) it[1], (Integer) it[2], (String) it[3]), Ui.fill());
+            }
+            ui.add(col, card, 22);
+        }
+    }
+
+    private View indexRow(String key, String name, int icon, String sub) {
+        LinearLayout r = ui.row();
+        r.setGravity(Gravity.CENTER_VERTICAL);
+        r.setMinimumHeight(ui.dp(64));
+        r.setPadding(ui.dp(14), ui.dp(10), ui.dp(14), ui.dp(10));
+        r.addView(ui.icon(icon, 24, ui.fg));
+        LinearLayout t = ui.col();
+        t.setPadding(ui.dp(18), 0, 0, 0);
+        t.addView(ui.text(name, 18, ui.serif, ui.fg));
+        TextView m = ui.meta(sub);
+        m.setSingleLine(true);
+        m.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        t.addView(m);
+        r.addView(t, Ui.weight(1));
+        r.addView(ui.text("›", 22, ui.sans, ui.muted), Ui.wrap());
+        ui.press(r);
+        r.setOnClickListener(v -> open(this, key));
+        return r;
+    }
+
+    private String accentName() {
+        String a = p.getString("accent", "red");
+        return "none".equals(a) ? "black accent" : a + " accent";
     }
 
     // ---- AI -----------------------------------------------------------------
@@ -384,6 +461,7 @@ public class SettingsActivity extends Activity {
         s.addView(ui.rule(1.5f), lp);
         col.addView(s, Ui.fill());
         sections.put(key, s);
+        names.put(key, name);
     }
 
     private LinearLayout.LayoutParams topMargin(float dp) {

@@ -138,6 +138,7 @@ public class MainActivity extends Activity {
     @Override
     protected void onResume() {
         super.onResume();
+        Ui.tuckNavigation(this);
         IntentFilter f = new IntentFilter();
         f.addAction(Intent.ACTION_TIME_TICK);
         f.addAction(Intent.ACTION_TIME_CHANGED);
@@ -197,9 +198,16 @@ public class MainActivity extends Activity {
 
     // ---- frame --------------------------------------------------------------
 
+    @Override
+    public void onWindowFocusChanged(boolean focus) {
+        super.onWindowFocusChanged(focus);
+        if (focus) Ui.tuckNavigation(this);
+    }
+
     private void build() {
         ui = new Ui(this);
         ui.apply(this);
+        Ui.tuckNavigation(this);
         LinearLayout root = ui.col();
         root.setFitsSystemWindows(true);
         content = new FrameLayout(this);
@@ -299,7 +307,7 @@ public class MainActivity extends Activity {
         // Date and time, like the top of a diary page.
         LinearLayout head = ui.row();
         head.setGravity(Gravity.BOTTOM);
-        head.setPadding(0, ui.dp(36), 0, ui.dp(14));
+        head.setPadding(0, ui.dp(2), 0, ui.dp(14));
         LinearLayout left = ui.col();
         LinearLayout greet = ui.row();
         greet.setGravity(Gravity.CENTER_VERTICAL);
@@ -307,8 +315,10 @@ public class MainActivity extends Activity {
         int doodle = hour >= 5 && hour < 12 ? R.drawable.ic_sun : hour < 18 && hour >= 12 ? R.drawable.ic_cup : R.drawable.ic_moon;
         String hello = hour < 5 ? "Good night" : hour < 12 ? "Good morning" : hour < 18 ? "Good afternoon" : "Good evening";
         greet.addView(ui.icon(doodle, 18, ui.accent));
-        greet.addView(ui.label("  " + DateFormat.format("EEEE", now) + " · " + hello), Ui.wrap());
-        left.addView(greet, Ui.wrap());
+        greet.addView(ui.label("  " + DateFormat.format("EEEE", now) + " · " + hello), Ui.weight(1));
+        greet.addView(ui.iconButton(R.drawable.ic_gear, "Margin settings", v -> SettingsActivity.open(this, null)), Ui.wrap());
+        greet.setPadding(0, ui.dp(20), 0, 0);
+        col.addView(greet, Ui.fill());
         TextView date = ui.title(DateFormat.format("d MMMM", now));
         date.setTextSize(44 * ui.scale);
         left.addView(date, Ui.wrap());
@@ -371,6 +381,7 @@ public class MainActivity extends Activity {
         // Schedule: today's events from the tablet's calendars.
         int events = 0;
         if (Cal.shown(this)) {
+            ui.flex(col, 40);
             ui.add(col, section("Schedule", Cal.allowed(this) ? "+ Event" : null, v -> Cal.add(this)), 28);
             if (!Cal.allowed(this)) {
                 LinearLayout ask = ui.row();
@@ -407,6 +418,7 @@ public class MainActivity extends Activity {
         }
 
         // Tasks.
+        ui.flex(col, 40);
         List<JSONObject> tasks = Store.tasksToday(this);
         ui.add(col, section("Tasks", "+ Add", v -> addTask()), 28);
         int open = 0;
@@ -431,6 +443,7 @@ public class MainActivity extends Activity {
 
         // Continue reading: the last books, each with a small cover.
         List<JSONObject> recent = Store.list(this, Store.RECENT);
+        ui.flex(col, 40);
         ui.add(col, section("Continue reading", "Library", v -> go(READ)), 28);
         if (recent.isEmpty()) {
             LinearLayout empty = ui.row();
@@ -451,10 +464,12 @@ public class MainActivity extends Activity {
         }
 
         // Progress: minutes read, written and focused.
+        ui.flex(col, 40);
         ui.add(col, ui.label("Progress"), 28);
         ui.add(col, today(), 12);
 
         // Four ways to begin: handwrite, type, journal, focus.
+        ui.flex(col, 56);
         LinearLayout acts = ui.row();
         acts.addView(action(R.drawable.ic_nav_write, "Handwrite", v -> openRole(Apps.NOTES)), ui.margins(Ui.weight(1), 0, 0, 6, 0));
         acts.addView(action(R.drawable.ic_type, "Type", v -> NoteActivity.newNote(this, "note")), ui.margins(Ui.weight(1), 6, 0, 6, 0));
@@ -623,25 +638,33 @@ public class MainActivity extends Activity {
         else typeDialog(title, hint, text, ink, done);
     }
 
+    /** Stretches a dialog to the page's width, so a line of handwriting fits. */
+    private void wide(AlertDialog d) {
+        if (d.getWindow() == null) return;
+        int w = getResources().getDisplayMetrics().widthPixels;
+        d.getWindow().setLayout(Math.min(w - ui.dp(32), ui.dp(980)), ViewGroup.LayoutParams.WRAP_CONTENT);
+    }
+
     private void handDialog(String title, String hint, String text, String ink, Entry done) {
         LinearLayout box = ui.col();
         box.setPadding(ui.dp(20), ui.dp(4), ui.dp(20), 0);
         Ink.Pad pad = new Ink.Pad(this, ui, ink);
-        box.addView(pad, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ui.dp(150)));
+        box.addView(pad, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ui.dp(76)));
         LinearLayout tools = ui.row();
         tools.addView(ui.meta(hint), Ui.weight(1));
         tools.addView(ui.link("Clear", v -> pad.clear()), Ui.wrap());
         box.addView(tools, ui.margins(Ui.fill(), 0, 6, 0, 0));
-        ui.dialog().setTitle(title).setView(box)
-                .setPositiveButton("Save", (d, w) -> {
+        AlertDialog d = ui.dialog().setTitle(title).setView(box)
+                .setPositiveButton("Save", (x, w) -> {
                     String s = pad.encode();
                     done.got(Ink.has(s) ? "" : text, s);
                 })
-                .setNeutralButton("Type instead", (d, w) -> {
+                .setNeutralButton("Type instead", (x, w) -> {
                     Ink.setByHand(this, false);
                     typeDialog(title, hint, text, "", done);
                 })
                 .setNegativeButton("Cancel", null).show();
+        wide(d);
     }
 
     private void typeDialog(String title, String hint, String text, String ink, Entry done) {
@@ -671,6 +694,7 @@ public class MainActivity extends Activity {
             d.getWindow().setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_STATE_VISIBLE);
         }
         d.show();
+        wide(d);
         e.requestFocus();
     }
 
@@ -1110,6 +1134,7 @@ public class MainActivity extends Activity {
             });
             kinds.addView(c, ui.margins(Ui.weight(1), i == 0 ? 0 : 6, 0, i == ks.length - 1 ? 0 : 6, 0));
         }
+        ui.flex(col, 24);
         ui.add(col, kinds, 6);
 
         LinearLayout mins = ui.row();
@@ -1139,13 +1164,15 @@ public class MainActivity extends Activity {
                 render();
             }
         });
-        dn.setGravity(Gravity.CENTER);
-        ui.add(col, dn, 8);
+        ((LinearLayout.LayoutParams) dn.getLayoutParams()).gravity = Gravity.CENTER_HORIZONTAL;
+        ui.add(col, dn, 12);
 
         // Today and the week, as pictures.
+        ui.flex(col, 48);
         ui.add(col, ui.label("Progress today"), 30);
         ui.add(col, ui.rule(1), 8);
         ui.add(col, today(), 14);
+        ui.flex(col, 48);
         ui.add(col, ui.label("Last 7 days, minutes of focus"), 30);
         ui.add(col, weekBars(Focus.week(this)), 12);
         return sv;

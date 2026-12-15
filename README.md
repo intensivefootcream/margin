@@ -92,7 +92,7 @@ To go back to the Boox launcher at any time: **Settings → Apps → Default app
 
 ## Usage
 
-- **Home:** **Intention**, **Schedule** (today's calendar), **Tasks**, **Continue reading** and **Progress**, one under the other. With a pen, the intention and new tasks open a writing pad and stay in your handwriting (switch to typing in the pad, or in Settings). Tap a task to tick it, long-press to edit or delete. Tap the date to clean the screen (a quick black flash that clears ghosting). Long-press the date for settings. **Handwrite**, **Type**, **Journal** and **Focus** are one tap away.
+- **Home:** **Intention**, **Schedule** (today's calendar), **Tasks**, **Continue reading** and **Progress**, one under the other. With a pen, the intention and new tasks open a writing pad and stay in your handwriting (switch to typing in the pad, or in Settings). Tap a task to tick it, long-press to edit or delete. Tap the date to clean the screen (a quick black flash that clears ghosting). The gear at the top opens Settings, grouped by topic. **Handwrite**, **Type**, **Journal** and **Focus** are one tap away.
 - **Library:** your books as covers. Search, sort by Recent, A–Z or New, and turn pages by swiping sideways, tapping **Next**, or with page keys. Books you open appear on Home under **Continue reading**.
 - **Notes:** **Handwrite** opens Boox Notes. **Type a note** and **Journal** open Margin's own paper page. In a note, **✦ AI** can tidy, summarise, find tasks, ask you questions or suggest a next paragraph. **More → Send to Keep or another app** shares it.
 - **Sync notes (Settings):** every save is copied to a **folder** you pick (as Markdown, for Boox Cloud, Dropbox, Drive or Syncthing to carry) and/or to **Notion**, as pages inside a page you choose. Google doesn't offer Keep sync to personal accounts, so Keep is reached with **Send**.
@@ -145,6 +145,11 @@ Tap **Count minutes read and written** on Home and switch on **Usage access** fo
 <details><summary>The AI says the key wasn't accepted, or the model wasn't found</summary>
 
 Check the key has credit on the provider's site, then **Settings → AI → Choose from list** to pick a model your key can use. Model names change; the list always comes from the provider.
+</details>
+
+<details><summary>Where are Back, Home and Recents?</summary>
+
+With button navigation, Margin tucks Android's button bar away on its own pages so the tab bar can sit at the bottom. Swipe up from the bottom edge to show it. To keep it: **Settings → Home screen → Hide Android's button bar**.
 </details>
 
 <details><summary>Ghosting after switching pages</summary>

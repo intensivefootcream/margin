@@ -167,7 +167,7 @@ final class Ink {
             float d = ui.dp(1);
             for (float[] s : parse(existing)) {
                 float[] px = new float[s.length];
-                for (int i = 0; i < s.length; i++) px[i] = s[i] * d + ui.dp(12);
+                for (int i = 0; i < s.length; i++) px[i] = s[i] * d + ui.dp(i % 2 == 0 ? 14 : 8);
                 strokes.add(px);
             }
         }
@@ -205,11 +205,9 @@ final class Ink {
 
         @Override
         protected void onDraw(Canvas c) {
-            // Faint lines, like a notebook.
-            float gap = ui.dp(44);
-            for (float y = gap; y < getHeight() - ui.dp(8); y += gap) {
-                c.drawLine(ui.dp(12), y, getWidth() - ui.dp(12), y, rule);
-            }
+            // One faint baseline, like a line in a notebook.
+            float y = getHeight() * 0.74f;
+            c.drawLine(ui.dp(14), y, getWidth() - ui.dp(14), y, rule);
             for (float[] s : strokes) c.drawPath(path(s), pen);
             if (live != null) c.drawPath(live, pen);
         }

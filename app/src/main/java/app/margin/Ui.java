@@ -85,6 +85,39 @@ final class Ui {
         }
     }
 
+    /** True when Android shows Back/Home/Recents buttons (not gesture navigation). */
+    static boolean buttonNavigation(Context c) {
+        try {
+            int id = android.content.res.Resources.getSystem().getIdentifier("config_navBarInteractionMode", "integer", "android");
+            if (id != 0) return android.content.res.Resources.getSystem().getInteger(id) != 2;
+        } catch (Exception ignored) {}
+        return true;
+    }
+
+    /**
+     * On Margin's own pages the tab bar is the bottom bar: with button navigation,
+     * Android's button bar is tucked away (swipe up from the bottom edge to show it).
+     */
+    static void tuckNavigation(Activity a) {
+        boolean hide = Store.prefs(a).getBoolean("hideNavBar", buttonNavigation(a));
+        Window w = a.getWindow();
+        if (android.os.Build.VERSION.SDK_INT >= 30) {
+            WindowInsetsController ic = w.getDecorView() != null ? w.getInsetsController() : null;
+            if (ic == null) return;
+            if (hide) {
+                ic.setSystemBarsBehavior(WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
+                ic.hide(android.view.WindowInsets.Type.navigationBars());
+            } else {
+                ic.show(android.view.WindowInsets.Type.navigationBars());
+            }
+        } else {
+            View d = w.getDecorView();
+            int f = d.getSystemUiVisibility();
+            int bits = View.SYSTEM_UI_FLAG_HIDE_NAVIGATION | View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY;
+            d.setSystemUiVisibility(hide ? f | bits : f & ~bits);
+        }
+    }
+
     int dialogTheme() {
         return ink ? AlertDialog.THEME_DEVICE_DEFAULT_DARK : AlertDialog.THEME_DEVICE_DEFAULT_LIGHT;
     }
@@ -136,6 +169,8 @@ final class Ui {
         t.setSingleLine(true);
         t.setPadding(dp(16), dp(7), dp(16), dp(7));
         t.setMinHeight(dp(36));
+        t.setLayoutParams(new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT));
         StateListDrawable st = new StateListDrawable();
         st.addState(new int[]{android.R.attr.state_pressed}, box(fg, 1f, soft, 18));
         st.addState(new int[]{}, box(muted, 1f, bg, 18));
@@ -144,6 +179,25 @@ final class Ui {
         t.setFocusable(true);
         t.setOnClickListener(l);
         return t;
+    }
+
+    /** A round button holding one line icon, for actions that are better shown than named. */
+    View iconButton(int res, String description, View.OnClickListener l) {
+        FrameLayout f = new FrameLayout(c);
+        android.widget.ImageView i = icon(res, 22, fg);
+        f.addView(i, new FrameLayout.LayoutParams(dp(22), dp(22), android.view.Gravity.CENTER));
+        StateListDrawable st = new StateListDrawable();
+        st.addState(new int[]{android.R.attr.state_pressed}, box(fg, 1f, soft, 22));
+        st.addState(new int[]{}, box(muted, 1f, bg, 22));
+        f.setBackground(st);
+        f.setContentDescription(description);
+        f.setClickable(true);
+        f.setFocusable(true);
+        f.setOnClickListener(l);
+        f.setLayoutParams(new LinearLayout.LayoutParams(dp(44), dp(44)));
+        f.setMinimumWidth(dp(44));
+        f.setMinimumHeight(dp(44));
+        return f;
     }
 
     // ---- icons --------------------------------------------------------------
@@ -313,6 +367,25 @@ final class Ui {
         return lp;
     }
 
+    /**
+     * Breathing room between sections: nothing extra when the page is full, and up to
+     * maxDp when there's space left, shared evenly, so a page never looks crammed.
+     */
+    void flex(LinearLayout col, float maxDp) {
+        Gap g = new Gap(c, dp(maxDp));
+        col.addView(g, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
+    }
+
+    static final class Gap extends View {
+        private final int max;
+        Gap(Context c, int max) { super(c); this.max = max; }
+        @Override
+        protected void onMeasure(int w, int h) {
+            int mode = MeasureSpec.getMode(h), size = MeasureSpec.getSize(h);
+            setMeasuredDimension(1, mode == MeasureSpec.EXACTLY ? Math.min(size, max) : 0);
+        }
+    }
+
     /** Adds a view with a top margin. */
     <V extends View> V add(LinearLayout parent, V v, float topDp) {
         LinearLayout.LayoutParams lp = fill();
@@ -320,6 +393,8 @@ final class Ui {
         // View left at WRAP_CONTENT swallows all the free space as a black block.
         ViewGroup.LayoutParams own = v.getLayoutParams();
         if (own != null && own.height >= 0) lp.height = own.height;
+        if (own != null && own.width == ViewGroup.LayoutParams.WRAP_CONTENT) lp.width = own.width;
+        if (own instanceof LinearLayout.LayoutParams) lp.gravity = ((LinearLayout.LayoutParams) own).gravity;
         lp.topMargin = dp(topDp);
         parent.addView(v, lp);
         return v;
