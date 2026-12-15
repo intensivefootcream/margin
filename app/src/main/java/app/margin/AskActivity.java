@@ -123,7 +123,7 @@ public class AskActivity extends Activity {
             Toast.makeText(this, "Saved to Highlights in Write", Toast.LENGTH_SHORT).show();
         }), Ui.wrap());
         acts.addView(ui.link("Copy", v -> AiRun.copy(this, a)), ui.margins(Ui.wrap(), 18, 0, 0, 0));
-        acts.addView(new View(this), Ui.weight(1));
+        acts.addView(new android.widget.Space(this), Ui.weight(1));
         acts.addView(ui.link("Done", v -> finish()), Ui.wrap());
         ui.add(answerBox, acts, 12);
     }

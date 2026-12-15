@@ -75,8 +75,17 @@ final class CoverView extends View {
             int pad = (int) (w * 0.24f);
             text.setColor(ui.fg);
             text.setTypeface(ui.serif);
-            text.setTextSize(Math.max(ui.dp(9), w / 8.5f));
-            StaticLayout l = StaticLayout.Builder.obtain(title, 0, title.length(), text, Math.max(1, w - pad - (int) (w * 0.1f)))
+            int tw = Math.max(1, w - pad - (int) (w * 0.1f));
+            float size = Math.max(ui.dp(8), w / 8.5f);
+            text.setTextSize(size);
+            // Shrink until the longest word fits, so small covers never split a word.
+            String longest = "";
+            for (String word : title.split("\\s+")) if (word.length() > longest.length()) longest = word;
+            while (size > ui.dp(6) && text.measureText(longest) > tw) {
+                size *= 0.92f;
+                text.setTextSize(size);
+            }
+            StaticLayout l = StaticLayout.Builder.obtain(title, 0, title.length(), text, tw)
                     .setAlignment(Layout.Alignment.ALIGN_NORMAL).setMaxLines(5)
                     .setEllipsize(android.text.TextUtils.TruncateAt.END).setLineSpacing(0, 1.05f).build();
             c.save();

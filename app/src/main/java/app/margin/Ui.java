@@ -67,6 +67,7 @@ final class Ui {
     /** Paints the window: paper or ink, status bar to match. */
     void apply(Activity a) {
         Window w = a.getWindow();
+        View decor = w.getDecorView(); // creates the decor; getInsetsController() crashes without it
         w.setBackgroundDrawable(new ColorDrawable(bg));
         w.setStatusBarColor(bg);
         w.setNavigationBarColor(bg);
@@ -78,7 +79,7 @@ final class Ui {
                 ic.setSystemBarsAppearance(ink ? 0 : mask, mask);
             }
         } else {
-            View d = w.getDecorView();
+            View d = decor;
             int flags = View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR | View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR;
             d.setSystemUiVisibility(ink ? 0 : flags);
         }
@@ -307,6 +308,10 @@ final class Ui {
     /** Adds a view with a top margin. */
     <V extends View> V add(LinearLayout parent, V v, float topDp) {
         LinearLayout.LayoutParams lp = fill();
+        // Keep a fixed height the view already asked for (rules, spacers): a plain
+        // View left at WRAP_CONTENT swallows all the free space as a black block.
+        ViewGroup.LayoutParams own = v.getLayoutParams();
+        if (own != null && own.height >= 0) lp.height = own.height;
         lp.topMargin = dp(topDp);
         parent.addView(v, lp);
         return v;

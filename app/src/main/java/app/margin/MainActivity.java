@@ -681,7 +681,7 @@ public class MainActivity extends Activity {
             ui.add(col, ui.meta("On Boox this is usually the Books folder. Margin only sees the folders you choose."), 10);
             LinearLayout links = ui.row();
             if (reader != null) links.addView(ui.link("Open " + Apps.label(this, reader), v -> Apps.openRole(this, Apps.READER)), Ui.wrap());
-            links.addView(new View(this), Ui.weight(1));
+            links.addView(new android.widget.Space(this), Ui.weight(1));
             links.addView(ui.link("Boox Library", v -> openRole(Apps.LIBRARY)), Ui.wrap());
             ui.add(col, links, 18);
             return col;
@@ -700,7 +700,7 @@ public class MainActivity extends Activity {
             sorts.addView(ui.chip(o[1], o[0].equals(readSort), v -> { readSort = o[0]; render(); }),
                     ui.margins(Ui.wrap(), 0, 0, 8, 0));
         }
-        sorts.addView(new View(this), Ui.weight(1));
+        sorts.addView(new android.widget.Space(this), Ui.weight(1));
         if (reader != null) sorts.addView(ui.link(Apps.label(this, reader), v -> Apps.openRole(this, Apps.READER)), Ui.wrap());
         ui.add(col, sorts, 12);
 
@@ -1188,7 +1188,7 @@ public class MainActivity extends Activity {
                     Toast.makeText(this, "Added to Today", Toast.LENGTH_SHORT).show();
                 }), ui.margins(Ui.wrap(), 16, 0, 0, 0));
             }
-            acts.addView(new View(this), Ui.weight(1));
+            acts.addView(new android.widget.Space(this), Ui.weight(1));
             acts.addView(ui.link("New chat", v -> { chat.clear(); render(); }), Ui.wrap());
             ui.add(talk, acts, 10);
         }
@@ -1366,7 +1366,7 @@ public class MainActivity extends Activity {
         LinearLayout bottom = ui.row();
         int hidden = Apps.hidden(this).size();
         bottom.addView(ui.link("Margin settings", v -> SettingsActivity.open(this, null)), Ui.wrap());
-        bottom.addView(new View(this), Ui.weight(1));
+        bottom.addView(new android.widget.Space(this), Ui.weight(1));
         if (Boox.stockHome(this) != null) {
             bottom.addView(ui.link(Boox.isBoox(this) ? "Boox home" : "Other home", v -> Boox.openStockHome(this)),
                     ui.margins(Ui.wrap(), 0, 0, 16, 0));

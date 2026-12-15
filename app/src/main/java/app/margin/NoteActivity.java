@@ -55,7 +55,7 @@ public class NoteActivity extends Activity {
 
         LinearLayout bar = ui.row();
         bar.addView(ui.link("‹ Done", v -> finish()), Ui.wrap());
-        bar.addView(new View(this), Ui.weight(1));
+        bar.addView(new android.widget.Space(this), Ui.weight(1));
         bar.addView(ui.link("✦ AI", v -> aiMenu()), ui.margins(Ui.wrap(), 0, 0, 18, 0));
         bar.addView(ui.link("More", v -> moreMenu()), Ui.wrap());
         col.addView(bar, Ui.fill());
