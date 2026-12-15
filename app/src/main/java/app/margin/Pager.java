@@ -21,7 +21,7 @@ final class Pager<T> extends LinearLayout {
     interface Binder<T> { View row(T item); }
 
     private final Ui ui;
-    private final int rowHeight;
+    private int rowHeight;
     private final LinearLayout body;
     private final TextView prev, next, info;
     private List<T> items = new ArrayList<>();
@@ -33,7 +33,7 @@ final class Pager<T> extends LinearLayout {
     Pager(Context c, Ui ui, float rowHeightDp) {
         super(c);
         this.ui = ui;
-        this.rowHeight = ui.dp(rowHeightDp * Math.max(1f, ui.scale));
+        this.rowHeight = Math.max(1, ui.dp(rowHeightDp * Math.max(1f, ui.scale)));
         setOrientation(VERTICAL);
         body = new LinearLayout(c) {
             @Override
@@ -70,6 +70,13 @@ final class Pager<T> extends LinearLayout {
     }
 
     void setEmpty(CharSequence s) { empty = s; }
+
+    /** Fixed height of one row, in pixels (for grids whose rows depend on the width). */
+    void setRowHeight(int px) {
+        rowHeight = Math.max(1, px);
+        perPage = 0;
+        requestLayout();
+    }
 
     void set(List<T> list, Binder<T> b) {
         items = list == null ? new ArrayList<>() : list;

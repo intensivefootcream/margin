@@ -111,6 +111,7 @@ public class SettingsActivity extends Activity {
         for (int i = 0; i < acc.length; i++) if (acc[i].equals(a)) ai = i;
         col.addView(chips(new String[]{"Red", "Blue", "Green", "Black"}, ai,
                 i -> { p.edit().putString("accent", acc[i]).apply(); rebuild(); }), topMargin(6));
+        ui.add(col, toggle("Colour app icons", "colorIcons", false, "Off keeps icons in calm greys."), 14);
         ui.add(col, toggle("Clean the screen when changing pages", "cleanOnPage", false,
                 "A short black flash that clears e-ink ghosting. You can also tap any page title."), 14);
 
@@ -119,6 +120,11 @@ public class SettingsActivity extends Activity {
         ui.add(col, ui.meta("Margin uses Boox's own apps when it finds them. Tap to choose another."), 4);
         for (String role : Apps.ROLES) {
             ui.add(col, valueRow(Apps.roleName(role), Apps.roleLabel(this, role), v -> pickRole(role)), 4);
+        }
+        if (Boox.isBoox(this)) {
+            ui.add(col, valueRow("Find Boox screens", "Notes, Library…", v -> booxScreens()), 8);
+            ui.add(col, ui.meta("Boox keeps Notes and Library inside its own home app. If Handwrite or Library "
+                    + "doesn't open the right screen, try the ones listed here and pick the one that works."), 2);
         }
 
         // Books.
@@ -409,8 +415,49 @@ public class SettingsActivity extends Activity {
         ui.dialog().setTitle(Apps.roleName(role)).setItems(names, (d, w) -> {
             if (w == 0) p.edit().remove("role_" + role).apply();
             else Apps.setRole(this, role, all.get(w - 1).pkg);
+            Apps.clearCache();
             rebuild();
         }).setNegativeButton("Cancel", null).show();
+    }
+
+    /** Lists every Boox screen other apps may open, to try and assign. */
+    private void booxScreens() {
+        List<android.content.ComponentName> all = Boox.screens(this);
+        if (all.isEmpty()) {
+            ui.dialog().setMessage("Margin couldn't see any Boox screens it is allowed to open. "
+                    + "Handwrite and Library will open the Boox home screen instead.")
+                    .setPositiveButton("OK", null).show();
+            return;
+        }
+        // Likely ones first.
+        java.util.Collections.sort(all, (a, b) -> Integer.compare(rank(a), rank(b)));
+        String[] names = new String[all.size()];
+        for (int i = 0; i < names.length; i++) {
+            android.content.ComponentName cn = all.get(i);
+            String cls = cn.getClassName();
+            names[i] = cls.substring(cls.lastIndexOf('.') + 1) + "  (" + cn.getPackageName() + ")";
+        }
+        ui.dialog().setTitle("Boox screens").setItems(names, (d, w) -> {
+            android.content.ComponentName cn = all.get(w);
+            ui.dialog().setTitle(names[w])
+                    .setItems(new String[]{"Try it", "Use for Handwrite", "Use for Library"}, (x, y) -> {
+                        if (y == 0) {
+                            if (!Boox.open(this, cn)) Toast.makeText(this, "Boox didn't allow that one", Toast.LENGTH_SHORT).show();
+                        } else {
+                            Apps.setRole(this, y == 1 ? Apps.NOTES : Apps.LIBRARY, cn.flattenToShortString());
+                            Apps.clearCache();
+                            rebuild();
+                        }
+                    }).show();
+        }).setNegativeButton("Close", null).show();
+    }
+
+    private static int rank(android.content.ComponentName cn) {
+        String n = cn.getClassName().toLowerCase(java.util.Locale.ROOT);
+        if (n.contains("note")) return 0;
+        if (n.contains("library")) return 1;
+        if (n.contains("main") || n.contains("home")) return 2;
+        return 3;
     }
 
     private boolean isHome() {

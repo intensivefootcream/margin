@@ -42,6 +42,11 @@ final class Library {
         return out;
     }
 
+    /** True when there is somewhere to look for books (or sample data in debug builds). */
+    static boolean hasFolders(Context c) {
+        return !folders(c).isEmpty() || (BuildConfig.DEBUG && Store.prefs(c).getBoolean("demoLibrary", false));
+    }
+
     static Intent pickFolderIntent() {
         Intent i = new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE);
         i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION);

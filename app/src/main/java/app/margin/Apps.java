@@ -65,11 +65,9 @@ final class Apps {
                     "org.koreader.launcher.fdroid", "com.amazon.kindle", "com.flyersoft.moonreaderp",
                     "com.flyersoft.moonreader", "org.readera", "com.kobobooks.android",
                     "com.google.android.apps.books", "com.pocketbook.reader"};
-            case NOTES: return new String[]{"com.onyx.android.note", "com.onyx.note",
-                    "com.steadfastinnovation.android.projectpapyrus", "com.microsoft.office.onenote",
-                    "com.samsung.android.app.notes", "com.google.android.keep", "net.gsantner.markor"};
-            case LIBRARY: return new String[]{"com.onyx.android.library", "com.onyx.library",
-                    "com.onyx.igetshop", "org.koreader.launcher", "com.amazon.kindle"};
+            // Only Boox's own apps are picked automatically; choose any other app in settings.
+            case NOTES: return new String[]{"com.onyx.android.note", "com.onyx.note"};
+            case LIBRARY: return new String[]{"com.onyx.android.library", "com.onyx.library"};
             case CALENDAR: return new String[]{"com.onyx.calendar", "com.onyx.android.calendar",
                     "org.fossify.calendar", "com.google.android.calendar", "com.android.calendar"};
             case BROWSER: return new String[]{"com.onyx.neobrowser", "com.onyx.android.browser",
@@ -148,28 +146,89 @@ final class Apps {
         }
     }
 
-    /** The app chosen for a role: your choice, else the first known app installed. */
-    static String rolePkg(Context c, String role) {
+    private static final java.util.Map<String, String> AUTO = new java.util.HashMap<>();
+
+    /** Forget cached guesses after apps change. */
+    static void clearCache() { synchronized (AUTO) { AUTO.clear(); } }
+
+    /**
+     * What a role opens: your choice, else Boox's own app or screen, else a known
+     * app. A package name, or "package/class" for a screen inside a Boox app.
+     */
+    static String roleValue(Context c, String role) {
         String chosen = Store.prefs(c).getString("role_" + role, null);
-        if (chosen != null && installed(c, chosen)) return chosen;
-        for (String p : candidates(role)) if (installed(c, p)) return p;
-        return null;
+        if (chosen != null && valid(c, chosen)) return chosen;
+        synchronized (AUTO) {
+            if (AUTO.containsKey(role)) return AUTO.get(role);
+        }
+        String v = null;
+        if (NOTES.equals(role) || LIBRARY.equals(role)) {
+            ComponentName cn = Boox.find(c, NOTES.equals(role) ? "note" : "library");
+            if (cn != null) v = cn.flattenToShortString();
+        }
+        if (v == null) for (String p : candidates(role)) if (installed(c, p)) { v = p; break; }
+        synchronized (AUTO) { AUTO.put(role, v); }
+        return v;
+    }
+
+    static boolean valid(Context c, String v) {
+        ComponentName cn = v.contains("/") ? ComponentName.unflattenFromString(v) : null;
+        if (cn == null) return installed(c, v);
+        try {
+            c.getPackageManager().getActivityInfo(cn, 0);
+            return true;
+        } catch (PackageManager.NameNotFoundException e) {
+            return false;
+        }
+    }
+
+    /** The package behind a role, or null. */
+    static String rolePkg(Context c, String role) {
+        String v = roleValue(c, role);
+        if (v == null) return null;
+        int slash = v.indexOf('/');
+        return slash < 0 ? v : v.substring(0, slash);
     }
 
     static String roleLabel(Context c, String role) {
-        String p = rolePkg(c, role);
-        if (p != null) return label(c, p);
+        String v = roleValue(c, role);
+        if (v != null) {
+            if (v.contains("/") && v.startsWith("com.onyx")) {
+                return NOTES.equals(role) ? "Boox Notes" : LIBRARY.equals(role) ? "Boox Library" : label(c, rolePkg(c, role));
+            }
+            return label(c, rolePkg(c, role));
+        }
+        if ((NOTES.equals(role) || LIBRARY.equals(role)) && Boox.stockHome(c) != null) return "Boox home screen";
         return category(role) != null ? "System default" : "Not set";
     }
 
-    static void setRole(Context c, String role, String pkg) {
-        Store.prefs(c).edit().putString("role_" + role, pkg).apply();
+    /** Short name for the dock. */
+    static String roleShort(Context c, String role) {
+        switch (role) {
+            case NOTES: return "Notes";
+            case LIBRARY: return "Library";
+            case READER: {
+                String p = rolePkg(c, role);
+                return p == null ? "Reader" : label(c, p);
+            }
+            case CALENDAR: return "Calendar";
+            case BROWSER: return "Browser";
+            default: return "Dictionary";
+        }
+    }
+
+    static void setRole(Context c, String role, String value) {
+        Store.prefs(c).edit().putString("role_" + role, value).apply();
     }
 
     /** Opens the app for a role. Returns false when nothing could be opened. */
     static boolean openRole(Activity a, String role) {
-        String p = rolePkg(a, role);
-        if (p != null && openPkg(a, p)) return true;
+        String v = roleValue(a, role);
+        if (v != null) {
+            if (v.contains("/")) {
+                if (Boox.open(a, ComponentName.unflattenFromString(v))) return true;
+            } else if (openPkg(a, v)) return true;
+        }
         String cat = category(role);
         if (cat != null) {
             try {
@@ -178,6 +237,11 @@ final class Apps {
                 a.startActivity(i);
                 return true;
             } catch (ActivityNotFoundException ignored) {}
+        }
+        if ((NOTES.equals(role) || LIBRARY.equals(role)) && Boox.openStockHome(a)) {
+            Toast.makeText(a, (NOTES.equals(role) ? "Notes" : "Library") + " is on the Boox home screen",
+                    Toast.LENGTH_LONG).show();
+            return true;
         }
         return false;
     }
@@ -213,30 +277,38 @@ final class Apps {
 
     // ---- pinned, hidden, reading/writing tags --------------------------------
 
-    static List<String> pinned(Context c) {
-        String s = Store.prefs(c).getString("pinned", null);
+    /** Dock entries: "role:notes" style roles or package names. Max 6. */
+    static List<String> dock(Context c) {
+        String s = Store.prefs(c).getString("dock", null);
         List<String> out = new ArrayList<>();
         if (s == null) {
-            // First run: pin the roles that exist.
-            for (String r : new String[]{READER, NOTES, CALENDAR, BROWSER}) {
-                String p = rolePkg(c, r);
-                if (p != null && !out.contains(p)) out.add(p);
+            for (String r : new String[]{LIBRARY, NOTES, READER, CALENDAR, BROWSER}) {
+                if (roleValue(c, r) != null || category(r) != null
+                        || ((LIBRARY.equals(r) || NOTES.equals(r)) && Boox.stockHome(c) != null)) out.add("role:" + r);
             }
             return out;
         }
-        for (String p : s.split(",")) if (!p.isEmpty() && installed(c, p)) out.add(p);
+        for (String p : s.split(",")) {
+            if (p.isEmpty()) continue;
+            if (p.startsWith("role:") || installed(c, p)) out.add(p);
+        }
         return out;
     }
 
-    static void setPinned(Context c, List<String> pkgs) {
-        Store.prefs(c).edit().putString("pinned", String.join(",", pkgs)).apply();
+    static void setDock(Context c, List<String> items) {
+        Store.prefs(c).edit().putString("dock", String.join(",", items)).apply();
     }
 
-    static void togglePin(Context c, String pkg) {
-        List<String> p = pinned(c);
-        if (p.contains(pkg)) p.remove(pkg);
-        else if (p.size() < 8) p.add(pkg);
-        setPinned(c, p);
+    static boolean inDock(Context c, String pkg) { return dock(c).contains(pkg); }
+
+    /** Adds or removes an app; returns false when the dock is full. */
+    static boolean toggleDock(Context c, String pkg) {
+        List<String> d = dock(c);
+        if (d.contains(pkg)) d.remove(pkg);
+        else if (d.size() >= 6) return false;
+        else d.add(pkg);
+        setDock(c, d);
+        return true;
     }
 
     static Set<String> hidden(Context c) {
@@ -254,8 +326,10 @@ final class Apps {
         SharedPreferences p = Store.prefs(c);
         String tag = p.getString("kind_" + pkg, null);
         if (tag != null) return tag;
-        if (pkg.equals(rolePkg(c, READER)) || pkg.equals(rolePkg(c, LIBRARY))) return "read";
-        if (pkg.equals(rolePkg(c, NOTES))) return "write";
+        if (!pkg.equals("com.onyx")) { // the Boox home app holds everything; don't count it
+            if (pkg.equals(rolePkg(c, READER)) || pkg.equals(rolePkg(c, LIBRARY))) return "read";
+            if (pkg.equals(rolePkg(c, NOTES))) return "write";
+        }
         for (String s : READING_EXTRA) if (s.equals(pkg)) return "read";
         for (String s : WRITING_EXTRA) if (s.equals(pkg)) return "write";
         return "";

@@ -5,13 +5,16 @@ import android.app.Activity;
 import android.app.AlertDialog;
 import android.app.role.RoleManager;
 import android.content.BroadcastReceiver;
+import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
 import android.content.SharedPreferences;
 import android.content.pm.LauncherApps;
 import android.content.pm.PackageManager;
+import android.content.res.Configuration;
 import android.graphics.Paint;
+import android.graphics.drawable.Drawable;
 import android.net.Uri;
 import android.os.BatteryManager;
 import android.os.Build;
@@ -31,6 +34,7 @@ import android.view.ViewGroup;
 import android.view.inputmethod.EditorInfo;
 import android.widget.EditText;
 import android.widget.FrameLayout;
+import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
@@ -45,12 +49,15 @@ import java.util.Locale;
 
 /**
  * The launcher: six quiet pages instead of an icon grid.
- * Home (today), Read (your books), Write (notes and journal), Focus (one thing
- * at a time), Ask (AI with your own key) and Apps (a plain list).
+ * Home (today), Library (your books), Notes (Boox Notes, typed notes, journal),
+ * Focus (one thing at a time), Ask (AI with your own key) and Apps.
  */
 public class MainActivity extends Activity {
     static final String HOME = "home", READ = "read", WRITE = "write", FOCUS = "focus", ASK = "ask", APPS = "apps";
     private static final String[] TABS = {HOME, READ, WRITE, FOCUS, ASK, APPS};
+    private static final String[] TAB_NAMES = {"Home", "Library", "Notes", "Focus", "Ask", "Apps"};
+    private static final int[] TAB_ICONS = {R.drawable.ic_nav_home, R.drawable.ic_nav_read, R.drawable.ic_nav_write,
+            R.drawable.ic_nav_focus, R.drawable.ic_nav_ask, R.drawable.ic_nav_apps};
     private static final int REQ_FOLDER = 10, REQ_HOME_ROLE = 11;
 
     private Ui ui;
@@ -102,6 +109,21 @@ public class MainActivity extends Activity {
                         if (!HOME.equals(tab)) go(HOME);
                     });
         }
+        handleExtras(getIntent());
+    }
+
+    /** "tab" opens a page directly (used by tests and shortcuts); "demo" fills sample data in debug builds. */
+    private void handleExtras(Intent i) {
+        if (i == null) return;
+        if (BuildConfig.DEBUG && i.getBooleanExtra("demo", false)) Demo.fill(this);
+        String t = i.getStringExtra("tab");
+        if (t != null) for (String x : TABS) if (x.equals(t)) tab = t;
+        String open = i.getStringExtra("open");
+        if ("settings".equals(open)) SettingsActivity.open(this, i.getStringExtra("section"));
+        else if ("journal".equals(open)) NoteActivity.journal(this);
+        i.removeExtra("tab");
+        i.removeExtra("open");
+        i.removeExtra("demo");
     }
 
     @Override
@@ -138,18 +160,22 @@ public class MainActivity extends Activity {
     @Override
     protected void onNewIntent(Intent intent) {
         super.onNewIntent(intent);
+        boolean explicit = intent.hasExtra("tab");
         // Pressing Home while already on Margin returns to the Home page.
-        if (Intent.ACTION_MAIN.equals(intent.getAction()) && !HOME.equals(tab)) {
-            tab = HOME;
-            if (content != null) build();
-        }
+        if (!explicit && Intent.ACTION_MAIN.equals(intent.getAction())) tab = HOME;
+        handleExtras(intent);
+        if (content != null) build();
+    }
+
+    @Override
+    public void onConfigurationChanged(Configuration c) {
+        super.onConfigurationChanged(c);
+        if (content != null) build();
     }
 
     @Override
     public void onBackPressed() {
-        if (!HOME.equals(tab)) {
-            go(HOME);
-        }
+        if (!HOME.equals(tab)) go(HOME);
         // On Home, Back does nothing: this is the home screen.
     }
 
@@ -157,9 +183,9 @@ public class MainActivity extends Activity {
     public boolean dispatchKeyEvent(KeyEvent e) {
         if (e.getAction() == KeyEvent.ACTION_DOWN && pager != null) {
             int k = e.getKeyCode();
-            if (k == KeyEvent.KEYCODE_PAGE_DOWN || k == KeyEvent.KEYCODE_DPAD_RIGHT) {
+            if (k == KeyEvent.KEYCODE_PAGE_DOWN) {
                 if (pager.turn(1)) return true;
-            } else if (k == KeyEvent.KEYCODE_PAGE_UP || k == KeyEvent.KEYCODE_DPAD_LEFT) {
+            } else if (k == KeyEvent.KEYCODE_PAGE_UP) {
                 if (pager.turn(-1)) return true;
             }
         }
@@ -184,22 +210,21 @@ public class MainActivity extends Activity {
     private View nav() {
         LinearLayout bar = ui.row();
         bar.setPadding(ui.dp(8), 0, ui.dp(8), 0);
-        String[] names = {"Home", "Read", "Write", "Focus", "Ask", "Apps"};
         for (int i = 0; i < TABS.length; i++) {
             final String t = TABS[i];
             boolean on = t.equals(tab);
             LinearLayout cell = ui.col();
             cell.setGravity(Gravity.CENTER);
-            TextView l = ui.text(names[i], 15.5f, on ? ui.sansBold : ui.sans, on ? ui.fg : ui.muted);
+            ImageView ic = ui.icon(TAB_ICONS[i], 24, on ? ui.fg : ui.muted);
+            cell.addView(ic);
+            TextView l = ui.text(TAB_NAMES[i], 12.5f, on ? ui.sansBold : ui.sans, on ? ui.fg : ui.muted);
             l.setGravity(Gravity.CENTER);
-            cell.addView(l, Ui.wrap());
+            cell.addView(l, ui.margins(Ui.wrap(), 0, 3, 0, 0));
             View mark = new View(this);
             mark.setBackgroundColor(on ? ui.accent : 0);
-            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ui.dp(28), ui.dp(3));
-            lp.topMargin = ui.dp(6);
-            cell.addView(mark, lp);
-            cell.setPadding(0, ui.dp(12), 0, ui.dp(10));
-            cell.setMinimumHeight(ui.dp(60));
+            cell.addView(mark, ui.margins(new LinearLayout.LayoutParams(ui.dp(20), ui.dp(2.5f)), 0, 4, 0, 0));
+            cell.setPadding(0, ui.dp(10), 0, ui.dp(6));
+            cell.setMinimumHeight(ui.dp(68));
             ui.press(cell);
             cell.setOnClickListener(v -> go(t));
             bar.addView(cell, Ui.weight(1));
@@ -230,13 +255,19 @@ public class MainActivity extends Activity {
             case APPS: v = appsPage(); break;
             default: v = homePage();
         }
-        content.addView(ui.page(v, 680));
+        content.addView(ui.page(v, 720));
+    }
+
+    /** Width of the page column in dp, for grids. */
+    private int columnDp() {
+        int w = getResources().getConfiguration().screenWidthDp;
+        return Math.min(720, Math.max(280, w - 48));
     }
 
     /** Title row shared by every page; tapping it cleans e-ink ghosting. */
     private LinearLayout header(String title, View right) {
         LinearLayout h = ui.row();
-        h.setPadding(0, ui.dp(20), 0, ui.dp(10));
+        h.setPadding(0, ui.dp(28), 0, ui.dp(14));
         TextView t = ui.title(title);
         h.addView(t, Ui.weight(1));
         if (right != null) h.addView(right, Ui.wrap());
@@ -245,28 +276,36 @@ public class MainActivity extends Activity {
         return h;
     }
 
+    private TextView muted(String s) {
+        TextView t = ui.body(s);
+        t.setTextColor(ui.muted);
+        return t;
+    }
+
     // ---- home ---------------------------------------------------------------
 
     private View homePage() {
+        LinearLayout outer = ui.col();
         ScrollView sv = ui.scroll();
         LinearLayout col = ui.col();
-        col.setPadding(0, 0, 0, ui.dp(24));
+        col.setPadding(0, 0, 0, ui.dp(16));
         sv.addView(col);
+        outer.addView(sv, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
         long now = System.currentTimeMillis();
 
         // Date and time, like the top of a diary page.
         LinearLayout head = ui.row();
         head.setGravity(Gravity.BOTTOM);
-        head.setPadding(0, ui.dp(24), 0, ui.dp(12));
+        head.setPadding(0, ui.dp(36), 0, ui.dp(14));
         LinearLayout left = ui.col();
         left.addView(ui.label(DateFormat.format("EEEE", now)), Ui.wrap());
         TextView date = ui.title(DateFormat.format("d MMMM", now));
-        date.setTextSize(40 * ui.scale);
+        date.setTextSize(44 * ui.scale);
         left.addView(date, Ui.wrap());
         head.addView(left, Ui.weight(1));
         LinearLayout right = ui.col();
         right.setGravity(Gravity.END);
-        clock = ui.text("", 30, ui.serif, ui.fg);
+        clock = ui.text("", 28, ui.serif, ui.fg);
         clock.setGravity(Gravity.END);
         battery = ui.meta("");
         battery.setGravity(Gravity.END);
@@ -276,211 +315,239 @@ public class MainActivity extends Activity {
         head.setOnClickListener(v -> Ui.cleanScreen(this));
         head.setOnLongClickListener(v -> { SettingsActivity.open(this, null); return true; });
         col.addView(head, Ui.fill());
-        col.addView(ui.rule(2));
+        col.addView(ui.rule(1));
         updateClock();
         Intent bat = registerReceiver(null, new IntentFilter(Intent.ACTION_BATTERY_CHANGED));
         if (bat != null) showBattery(bat);
 
-        if (!isHome()) {
-            TextView set = ui.link("Make Margin your home screen", v -> askForHome());
-            ui.add(col, set, 10);
-        }
+        if (!isHome()) ui.add(col, ui.link("Make Margin your home screen", v -> askForHome()), 8);
 
-        // Intention for the day.
-        ui.add(col, ui.label("Today's intention"), 22);
-        String intent = Store.prefs(this).getString("intention_" + Store.dayKey(now), "");
-        TextView it = ui.text(intent.isEmpty() ? "What matters most today? Tap to write it." : intent,
-                intent.isEmpty() ? 19 : 23, ui.serifItalic, intent.isEmpty() ? ui.muted : ui.fg);
+        // One line for the day.
+        String key = "intention_" + Store.dayKey(now);
+        String intent = Store.prefs(this).getString(key, "");
+        TextView it = ui.text(intent.isEmpty() ? "What matters most today?" : intent,
+                intent.isEmpty() ? 20 : 23, ui.serifItalic, intent.isEmpty() ? ui.muted : ui.fg);
         it.setLineSpacing(0, 1.2f);
-        it.setPadding(0, ui.dp(6), 0, ui.dp(6));
+        it.setPadding(0, ui.dp(10), 0, ui.dp(10));
         ui.press(it);
         it.setOnClickListener(v -> editIntention());
-        ui.add(col, it, 2);
+        ui.add(col, it, 18);
 
         // Focus in progress.
         if (Focus.active(this)) {
             LinearLayout f = ui.row();
             f.setPadding(ui.dp(16), ui.dp(14), ui.dp(16), ui.dp(14));
-            ui.press(f, ui.box(ui.accent, 2, ui.bg, 6));
-            TextView ft = ui.text("Focusing on " + Focus.what(this), 17, ui.sansBold, ui.fg);
+            ui.press(f, ui.box(ui.accent, 1.5f, ui.bg, 8));
+            f.addView(ui.icon(R.drawable.ic_nav_focus, 22, ui.accent));
+            TextView ft = ui.text("  Focusing on " + Focus.what(this), 17, ui.sansBold, ui.fg);
             focusLeft = ui.text("", 17, ui.serif, ui.accent);
             f.addView(ft, Ui.weight(1));
             f.addView(focusLeft, Ui.wrap());
             f.setOnClickListener(v -> go(FOCUS));
             updateFocusLeft();
-            ui.add(col, f, 16);
+            ui.add(col, f, 14);
         }
 
-        // Read / write / focus today.
-        ui.add(col, ui.label("Today so far"), 26);
-        ui.add(col, progress(), 8);
-
-        // Continue reading.
+        // Now reading: the book you were in, big, with its cover.
         List<JSONObject> recent = Store.list(this, Store.RECENT);
-        LinearLayout rh = ui.row();
-        rh.addView(ui.label("Continue reading"), Ui.weight(1));
-        rh.addView(ui.link("Library", v -> go(READ)), Ui.wrap());
-        ui.add(col, rh, 20);
+        ui.add(col, ui.label("Now reading"), 30);
         if (recent.isEmpty()) {
-            TextView none = ui.body("Books you open from Read appear here.");
-            none.setTextColor(ui.muted);
-            ui.add(col, none, 4);
+            LinearLayout empty = ui.row();
+            empty.setGravity(Gravity.CENTER_VERTICAL);
+            CoverView cv = new CoverView(this, ui);
+            cv.set("empty:", "Your library", "");
+            empty.addView(cv, new LinearLayout.LayoutParams(ui.dp(96), ui.dp(134)));
+            LinearLayout t = ui.col();
+            t.setPadding(ui.dp(20), 0, 0, 0);
+            t.addView(muted(!Library.hasFolders(this)
+                    ? "Choose your books folder, and the book you're reading will wait for you here."
+                    : "Open a book from your library, and it will wait for you here."));
+            t.addView(ui.link(!Library.hasFolders(this) ? "Choose books folder" : "Open library", v -> go(READ)), Ui.wrap());
+            empty.addView(t, Ui.weight(1));
+            ui.add(col, empty, 12);
         } else {
-            for (int i = 0; i < Math.min(3, recent.size()); i++) ui.add(col, bookRow(recent.get(i), true), 0);
+            JSONObject b = recent.get(0);
+            LinearLayout nowRow = ui.row();
+            nowRow.setGravity(Gravity.CENTER_VERTICAL);
+            CoverView cv = new CoverView(this, ui);
+            cv.set(b.optString("uri"), b.optString("title"), b.optString("ext"));
+            nowRow.addView(cv, new LinearLayout.LayoutParams(ui.dp(120), ui.dp(168)));
+            LinearLayout t = ui.col();
+            t.setPadding(ui.dp(22), 0, 0, 0);
+            TextView title = ui.text(b.optString("title"), 25, ui.serif, ui.fg);
+            title.setMaxLines(3);
+            title.setEllipsize(TextUtils.TruncateAt.END);
+            title.setLineSpacing(0, 1.1f);
+            t.addView(title);
+            t.addView(ui.meta(b.optString("ext").toUpperCase(Locale.ROOT) + " · opened " + Store.ago(b.optLong("ts"))),
+                    ui.margins(Ui.wrap(), 0, 6, 0, 0));
+            TextView cont = ui.button("Continue reading", v -> openBook(b));
+            t.addView(cont, ui.margins(Ui.wrap(), 0, 18, 0, 0));
+            nowRow.addView(t, Ui.weight(1));
+            nowRow.setOnClickListener(v -> openBook(b));
+            ui.add(col, nowRow, 12);
+            if (recent.size() > 1) {
+                LinearLayout more = ui.row();
+                more.setGravity(Gravity.TOP);
+                int n = Math.min(4, recent.size() - 1);
+                for (int i = 1; i <= n; i++) {
+                    JSONObject o = recent.get(i);
+                    CoverView small = new CoverView(this, ui);
+                    small.set(o.optString("uri"), o.optString("title"), o.optString("ext"));
+                    small.setOnClickListener(v -> openBook(o));
+                    small.setOnLongClickListener(v -> { forgetRecent(o); return true; });
+                    more.addView(small, ui.margins(new LinearLayout.LayoutParams(ui.dp(64), ui.dp(90)), 0, 0, 14, 0));
+                }
+                ui.add(col, more, 16);
+            }
         }
 
-        // Tasks.
+        // Today's tasks: three at most here, calm.
+        List<JSONObject> tasks = Store.tasksToday(this);
         LinearLayout th = ui.row();
         th.addView(ui.label("Today"), Ui.weight(1));
-        th.addView(ui.link("+ Add", v -> addTask()), Ui.wrap());
-        ui.add(col, th, 20);
-        List<JSONObject> tasks = Store.tasksToday(this);
-        int shown = Math.min(tasks.size(), 7);
-        for (int i = 0; i < shown; i++) ui.add(col, taskRow(tasks.get(i)), 0);
+        th.addView(ui.link("+ Task", v -> addTask()), Ui.wrap());
+        ui.add(col, th, 30);
+        int open = 0;
+        for (JSONObject t : tasks) if (!t.optBoolean("done")) open++;
+        int shown = 0;
+        for (JSONObject t : tasks) {
+            if (shown >= 4) break;
+            if (t.optBoolean("done") && open >= 4) continue;
+            ui.add(col, taskRow(t), 0);
+            shown++;
+        }
         if (tasks.isEmpty()) {
-            TextView none = ui.body("No tasks. Tap + Add, or let Ask plan your day.");
-            none.setTextColor(ui.muted);
-            none.setOnClickListener(v -> addTask());
-            ui.add(col, none, 4);
+            TextView none = muted("Nothing planned. Add a task, or let Ask plan your day.");
+            none.setPadding(0, ui.dp(4), 0, ui.dp(4));
+            ui.add(col, none, 2);
         } else if (tasks.size() > shown) {
-            ui.add(col, ui.link("All " + tasks.size() + " tasks", v -> allTasks()), 0);
+            ui.add(col, ui.link((tasks.size() - shown) + " more", v -> allTasks()), 0);
         }
 
-        // The four things you do most.
-        LinearLayout acts = ui.row();
-        String hw = Apps.rolePkg(this, Apps.NOTES);
-        acts.addView(ui.button("Handwrite", v -> openNotesApp()), ui.margins(Ui.weight(1), 0, 0, 6, 0));
-        acts.addView(ui.button("Type", v -> NoteActivity.newNote(this, "note")), ui.margins(Ui.weight(1), 6, 0, 6, 0));
-        acts.addView(ui.button("Journal", v -> NoteActivity.journal(this)), ui.margins(Ui.weight(1), 6, 0, 6, 0));
-        acts.addView(ui.button("Focus", v -> go(FOCUS)), ui.margins(Ui.weight(1), 6, 0, 0, 0));
-        if (hw == null) acts.getChildAt(0).setAlpha(0.5f);
-        ui.add(col, acts, 28);
+        // Dock: Boox's own apps first, as icons.
+        outer.addView(ui.rule(1));
+        outer.addView(dock(), Ui.fill());
+        return outer;
+    }
 
-        // Shelf of pinned apps, as words.
-        List<String> pins = Apps.pinned(this);
-        LinearLayout ph = ui.row();
-        ph.addView(ui.label("Shelf"), Ui.weight(1));
-        ph.addView(ui.link("Edit", v -> go(APPS)), Ui.wrap());
-        ui.add(col, ph, 26);
-        if (pins.isEmpty()) {
-            TextView none = ui.meta("Long-press any app in Apps to put it here.");
-            ui.add(col, none, 4);
-        }
-        LinearLayout r = null;
-        for (int i = 0; i < pins.size(); i++) {
-            if (i % 4 == 0) {
-                r = ui.row();
-                ui.add(col, r, 0);
+    private View dock() {
+        LinearLayout d = ui.row();
+        d.setPadding(0, ui.dp(10), 0, ui.dp(10));
+        List<String> items = Apps.dock(this);
+        for (String item : items) {
+            LinearLayout cell = ui.col();
+            cell.setGravity(Gravity.CENTER);
+            cell.setPadding(0, ui.dp(8), 0, ui.dp(6));
+            String label;
+            View icon;
+            if (item.startsWith("role:")) {
+                String role = item.substring(5);
+                label = Apps.roleShort(this, role);
+                icon = roleIcon(role);
+                cell.setOnClickListener(v -> openRole(role));
+            } else {
+                label = Apps.label(this, item);
+                icon = ui.appIcon(appIconFor(item), 40);
+                cell.setOnClickListener(v -> openApp(item));
             }
-            final String p = pins.get(i);
-            TextView a = ui.text(Apps.label(this, p), 16.5f, ui.serif, ui.fg);
-            a.setGravity(Gravity.CENTER_VERTICAL);
-            a.setSingleLine(true);
-            a.setEllipsize(TextUtils.TruncateAt.END);
-            a.setMinHeight(ui.dp(52));
-            a.setPadding(ui.dp(2), 0, ui.dp(6), 0);
-            ui.press(a);
-            a.setOnClickListener(v -> openApp(p));
-            r.addView(a, Ui.weight(1));
+            cell.addView(icon);
+            TextView l = ui.text(label, 13, ui.sans, ui.fg);
+            l.setSingleLine(true);
+            l.setEllipsize(TextUtils.TruncateAt.END);
+            l.setGravity(Gravity.CENTER);
+            cell.addView(l, ui.margins(Ui.wrap(), 0, 6, 0, 0));
+            ui.press(cell);
+            cell.setOnLongClickListener(v -> { editDock(); return true; });
+            d.addView(cell, Ui.weight(1));
         }
-        if (r != null) while (r.getChildCount() < 4) r.addView(new View(this), Ui.weight(1));
-        return sv;
+        if (items.isEmpty()) {
+            TextView t = ui.meta("Long-press an app in Apps to add it here.");
+            t.setGravity(Gravity.CENTER);
+            d.addView(t, Ui.weight(1));
+        }
+        return d;
     }
 
-    private View progress() {
-        SharedPreferences p = Store.prefs(this);
-        int goalRead = p.getInt("goalRead", 30), goalWrite = p.getInt("goalWrite", 15);
-        int[] focus = Focus.stats(this);
-        LinearLayout row = ui.row();
-        if (Usage.allowed(this)) {
-            int[] u = Usage.today(this);
-            row.addView(meter("Read", u[0], goalRead), ui.margins(Ui.weight(1), 0, 0, 10, 0));
-            row.addView(meter("Write", u[1], goalWrite), ui.margins(Ui.weight(1), 10, 0, 10, 0));
-        } else {
-            LinearLayout cta = ui.col();
-            TextView t = ui.text("Count minutes read and written", 15.5f, ui.sansBold, ui.fg);
-            TextView m = ui.meta("Needs Usage access. Stays on this tablet.");
-            cta.addView(t);
-            cta.addView(m);
-            cta.setPadding(0, ui.dp(4), ui.dp(10), ui.dp(4));
-            ui.press(cta);
-            cta.setOnClickListener(v -> {
-                try { startActivity(Usage.settingsIntent(this)); }
-                catch (Exception e) { startActivity(new Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS)); }
-            });
-            row.addView(cta, Ui.weight(2));
-        }
-        LinearLayout f = ui.col();
-        f.addView(ui.text(focus[1] + " min", 22, ui.serif, ui.fg));
-        f.addView(ui.meta(focus[0] == 1 ? "1 focus session" : focus[0] + " focus sessions"));
-        f.setPadding(ui.dp(10), 0, 0, 0);
-        row.addView(f, Ui.weight(1));
-        return row;
+    /** Boox Notes and Library live inside the Boox home app, so they get Margin's own icons. */
+    private View roleIcon(String role) {
+        String v = Apps.roleValue(this, role);
+        boolean inside = v == null || v.contains("/");
+        if (!inside) return ui.appIcon(appIconFor(Apps.rolePkg(this, role)), 40);
+        int res = Apps.NOTES.equals(role) ? R.drawable.ic_nav_write : Apps.LIBRARY.equals(role)
+                ? R.drawable.ic_nav_read : Apps.CALENDAR.equals(role) ? R.drawable.ic_cal : R.drawable.ic_nav_apps;
+        LinearLayout box = ui.col();
+        box.setGravity(Gravity.CENTER);
+        box.setBackground(ui.box(ui.fg, 1.3f, ui.bg, 10));
+        box.addView(ui.icon(res, 24, ui.fg));
+        box.setLayoutParams(new LinearLayout.LayoutParams(ui.dp(40), ui.dp(40)));
+        return box;
     }
 
-    private View meter(String name, int value, int goal) {
-        LinearLayout m = ui.col();
-        LinearLayout top = ui.row();
-        top.setGravity(Gravity.BOTTOM);
-        top.addView(ui.text(value + "", 22, ui.serif, ui.fg));
-        top.addView(ui.meta("  / " + goal + " min"));
-        m.addView(top);
-        LinearLayout bar = ui.row();
-        bar.setBackground(ui.box(ui.fg, 1, ui.bg, 0));
-        bar.setPadding(ui.dp(2), ui.dp(2), ui.dp(2), ui.dp(2));
-        float frac = goal <= 0 ? 0 : Math.min(1f, value / (float) goal);
-        View fill = new View(this);
-        fill.setBackgroundColor(frac >= 1f ? ui.accent : ui.fg);
-        bar.addView(fill, new LinearLayout.LayoutParams(0, ui.dp(5), frac));
-        bar.addView(new View(this), new LinearLayout.LayoutParams(0, ui.dp(5), 1f - frac));
-        LinearLayout.LayoutParams lp = Ui.fill();
-        lp.topMargin = ui.dp(4);
-        m.addView(bar, lp);
-        m.addView(ui.meta(name + (frac >= 1f ? " · goal met" : "")));
-        return m;
+    private Drawable appIconFor(String pkg) {
+        if (pkg == null) return null;
+        try {
+            return getPackageManager().getApplicationIcon(pkg);
+        } catch (PackageManager.NameNotFoundException e) {
+            return null;
+        }
     }
 
-    private View bookRow(JSONObject b, boolean recent) {
-        LinearLayout r = ui.col();
-        r.setPadding(0, ui.dp(10), 0, ui.dp(10));
-        TextView t = ui.text(b.optString("title"), 19, ui.serif, ui.fg);
-        t.setSingleLine(true);
-        t.setEllipsize(TextUtils.TruncateAt.END);
-        r.addView(t, Ui.fill());
-        String ext = b.optString("ext").toUpperCase(Locale.ROOT);
-        String meta = recent ? ext + " · opened " + Store.ago(b.optLong("ts"))
-                : ext + (b.optString("folder").isEmpty() ? "" : " · " + b.optString("folder"));
-        TextView m = ui.meta(meta);
-        m.setSingleLine(true);
-        m.setEllipsize(TextUtils.TruncateAt.END);
-        r.addView(m, Ui.fill());
-        ui.press(r);
-        r.setOnClickListener(v -> Library.open(this, b.optString("uri"), b.optString("title"),
-                b.optString("ext"), b.optString("mime")));
-        if (recent) {
-            r.setOnLongClickListener(v -> {
-                ui.dialog().setTitle(b.optString("title"))
-                        .setItems(new String[]{"Remove from Continue reading"}, (d, w) -> {
-                            Store.removeRecent(this, b.optString("uri"));
-                            render();
-                        }).show();
-                return true;
-            });
+    private void openRole(String role) {
+        if (Apps.openRole(this, role)) return;
+        ui.dialog().setTitle("Which app is your " + Apps.roleName(role).toLowerCase(Locale.ROOT) + "?")
+                .setMessage("Choose it once; Margin remembers.")
+                .setPositiveButton("Choose", (d, w) -> pickApp(Apps.roleName(role), p -> {
+                    Apps.setRole(this, role, p);
+                    Apps.clearCache();
+                    Apps.openPkg(this, p);
+                })).setNegativeButton("Cancel", null).show();
+    }
+
+    private void editDock() {
+        List<String> items = Apps.dock(this);
+        String[] names = new String[items.size()];
+        for (int i = 0; i < names.length; i++) {
+            String it = items.get(i);
+            names[i] = "Remove " + (it.startsWith("role:") ? Apps.roleShort(this, it.substring(5)) : Apps.label(this, it));
         }
-        return r;
+        ui.dialog().setTitle("Dock")
+                .setItems(names, (d, w) -> {
+                    items.remove(w);
+                    Apps.setDock(this, items);
+                    render();
+                })
+                .setPositiveButton("Add an app", (d, w) -> go(APPS))
+                .setNeutralButton("Reset", (d, w) -> {
+                    Store.prefs(this).edit().remove("dock").apply();
+                    render();
+                })
+                .setNegativeButton("Close", null).show();
+    }
+
+    private void openBook(JSONObject b) {
+        Library.open(this, b.optString("uri"), b.optString("title"), b.optString("ext"), b.optString("mime"));
+    }
+
+    private void forgetRecent(JSONObject b) {
+        ui.dialog().setTitle(b.optString("title"))
+                .setItems(new String[]{"Remove from Now reading"}, (d, w) -> {
+                    Store.removeRecent(this, b.optString("uri"));
+                    render();
+                }).show();
     }
 
     private View taskRow(JSONObject t) {
         boolean done = t.optBoolean("done");
         LinearLayout r = ui.row();
         r.setMinimumHeight(ui.dp(50));
-        TextView box = ui.text(done ? "✓" : "", 15, ui.sansBold, ui.bg);
+        TextView box = ui.text(done ? "✓" : "", 14, ui.sansBold, ui.fg);
         box.setGravity(Gravity.CENTER);
-        box.setBackground(ui.box(ui.fg, 1.6f, done ? ui.fg : ui.bg, 3));
+        box.setBackground(ui.box(done ? ui.muted : ui.fg, 1.4f, done ? ui.soft : ui.bg, 12));
         r.addView(box, new LinearLayout.LayoutParams(ui.dp(24), ui.dp(24)));
-        TextView tx = ui.text(t.optString("text"), 18, ui.serif, done ? ui.muted : ui.fg);
+        TextView tx = ui.text(t.optString("text"), 18.5f, ui.serif, done ? ui.muted : ui.fg);
         if (done) tx.setPaintFlags(tx.getPaintFlags() | Paint.STRIKE_THRU_TEXT_FLAG);
-        tx.setPadding(ui.dp(14), ui.dp(8), 0, ui.dp(8));
+        tx.setPadding(ui.dp(16), ui.dp(8), 0, ui.dp(8));
         r.addView(tx, Ui.weight(1));
         ui.press(r);
         long id = t.optLong("id");
@@ -539,7 +606,8 @@ public class MainActivity extends Activity {
         }
         ui.dialog().setTitle("Today")
                 .setMultiChoiceItems(items, checked, (d, w, on) -> Store.toggleTask(this, tasks.get(w).optLong("id")))
-                .setPositiveButton("Done", (d, w) -> render())
+                .setPositiveButton("Done", null)
+                .setNeutralButton("Add", (d, w) -> addTask())
                 .setOnDismissListener(d -> render())
                 .show();
     }
@@ -561,7 +629,9 @@ public class MainActivity extends Activity {
             }
             return false;
         });
-        d.getWindow().setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_STATE_VISIBLE);
+        if (d.getWindow() != null) {
+            d.getWindow().setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_STATE_VISIBLE);
+        }
         d.show();
         e.requestFocus();
     }
@@ -577,7 +647,7 @@ public class MainActivity extends Activity {
         int status = i.getIntExtra(BatteryManager.EXTRA_STATUS, -1);
         if (level < 0) return;
         boolean charging = status == BatteryManager.BATTERY_STATUS_CHARGING || status == BatteryManager.BATTERY_STATUS_FULL;
-        battery.setText((level * 100 / Math.max(1, scale)) + "%" + (charging ? " charging" : " battery"));
+        battery.setText((level * 100 / Math.max(1, scale)) + "%" + (charging ? " · charging" : ""));
     }
 
     private void updateFocusLeft() {
@@ -587,50 +657,60 @@ public class MainActivity extends Activity {
         else focusLeft.setText(m + " min left");
     }
 
-    // ---- read ---------------------------------------------------------------
+    // ---- library ------------------------------------------------------------
 
     private View readPage() {
         LinearLayout col = ui.col();
-        List<Uri> folders = Library.folders(this);
-        TextView fl = ui.link(folders.isEmpty() ? "" : "Folders", v -> foldersDialog());
-        col.addView(header("Read", folders.isEmpty() ? null : fl), Ui.fill());
-
+        boolean has = Library.hasFolders(this);
         String reader = Apps.rolePkg(this, Apps.READER);
-        if (folders.isEmpty()) {
-            ui.add(col, ui.body("Choose the folder that holds your books. Margin lists every EPUB, PDF, "
-                    + "MOBI, DJVU, FB2, CBZ and TXT inside it, as a quiet list you turn like pages."), 8);
-            ui.add(col, ui.solid("Choose your books folder", v -> pickFolder()), 22);
-            ui.add(col, ui.meta("On Boox this is usually the Books folder. Margin can only see the "
-                    + "folders you choose here, nothing else."), 10);
-            if (reader != null) {
-                ui.add(col, ui.button("Open " + Apps.label(this, reader), v -> Apps.openRole(this, Apps.READER)), 28);
+        col.addView(header("Library", has ? ui.link("Folders", v -> foldersDialog()) : null), Ui.fill());
+
+        if (!has) {
+            LinearLayout shelf = ui.row();
+            shelf.setGravity(Gravity.BOTTOM);
+            String[] t = {"Your books", "Notes in the margin", "One page at a time"};
+            for (int i = 0; i < 3; i++) {
+                CoverView cv = new CoverView(this, ui);
+                cv.set("empty:" + i, t[i], "");
+                shelf.addView(cv, ui.margins(new LinearLayout.LayoutParams(ui.dp(96), ui.dp(134)), 0, 0, 14, 0));
             }
+            ui.add(col, shelf, 18);
+            ui.add(col, ui.body("Choose the folder that holds your books. Margin shows their covers here "
+                    + "and opens each one in " + (reader != null ? Apps.label(this, reader) : "your reader") + "."), 26);
+            ui.add(col, ui.solid("Choose your books folder", v -> pickFolder()), 22);
+            ui.add(col, ui.meta("On Boox this is usually the Books folder. Margin only sees the folders you choose."), 10);
+            LinearLayout links = ui.row();
+            if (reader != null) links.addView(ui.link("Open " + Apps.label(this, reader), v -> Apps.openRole(this, Apps.READER)), Ui.wrap());
+            links.addView(new View(this), Ui.weight(1));
+            links.addView(ui.link("Boox Library", v -> openRole(Apps.LIBRARY)), Ui.wrap());
+            ui.add(col, links, 18);
             return col;
         }
 
-        // Search and sort.
-        EditText q = ui.field("Search titles", false);
+        LinearLayout tools = ui.row();
+        EditText q = ui.field("Search", false);
         q.setText(readQuery);
         q.setImeOptions(EditorInfo.IME_ACTION_SEARCH);
-        ui.add(col, q, 4);
-        LinearLayout sorts = ui.row();
-        String[][] s = {{"recent", "Recent"}, {"title", "A–Z"}, {"added", "Newest files"}};
-        for (String[] o : s) {
-            TextView c = ui.chip(o[1], o[0].equals(readSort), v -> { readSort = o[0]; render(); });
-            sorts.addView(c, ui.margins(Ui.wrap(), 0, 0, 8, 0));
-        }
-        View sp = new View(this);
-        sorts.addView(sp, Ui.weight(1));
-        TextView count = ui.meta("");
-        sorts.addView(count, Ui.wrap());
-        ui.add(col, sorts, 12);
-        ui.add(col, ui.rule(1), 12);
+        tools.addView(q, Ui.weight(1));
+        ui.add(col, tools, 0);
 
-        Pager<JSONObject> p = new Pager<>(this, ui, 72);
+        LinearLayout sorts = ui.row();
+        String[][] s = {{"recent", "Recent"}, {"title", "A–Z"}, {"added", "New"}};
+        for (String[] o : s) {
+            sorts.addView(ui.chip(o[1], o[0].equals(readSort), v -> { readSort = o[0]; render(); }),
+                    ui.margins(Ui.wrap(), 0, 0, 8, 0));
+        }
+        sorts.addView(new View(this), Ui.weight(1));
+        if (reader != null) sorts.addView(ui.link(Apps.label(this, reader), v -> Apps.openRole(this, Apps.READER)), Ui.wrap());
+        ui.add(col, sorts, 12);
+
+        final int cols = Math.max(3, Math.min(5, columnDp() / 160));
+        Pager<List<JSONObject>> p = new Pager<>(this, ui, 0);
+        int coverW = (columnDp() - (cols - 1) * 18) / cols;
+        p.setRowHeight(ui.dp(coverW * 7f / 5f + 58));
         pager = p;
         p.setEmpty(scanning ? "Looking for books…" : "No books found in your folders yet.");
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f);
-        col.addView(p, lp);
+        col.addView(p, ui.margins(new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f), 0, 16, 0, 0));
 
         Runnable fill = () -> {
             List<JSONObject> books = Library.cached(this);
@@ -641,24 +721,59 @@ public class MainActivity extends Activity {
                 books = f;
             }
             Library.sort(books, readSort, this);
-            count.setText(books.size() == 1 ? "1 book" : books.size() + " books");
-            p.set(books, b -> bookRow(b, false));
+            List<List<JSONObject>> rows = new ArrayList<>();
+            for (int i = 0; i < books.size(); i += cols) rows.add(books.subList(i, Math.min(books.size(), i + cols)));
+            p.set(rows, r -> bookRow(r, cols));
         };
         fill.run();
         q.addTextChangedListener(new Watcher(t -> { readQuery = t; p.reset(); fill.run(); }));
-
-        LinearLayout bottom = ui.row();
-        if (reader != null) {
-            bottom.addView(ui.button("Open " + Apps.label(this, reader), v -> Apps.openRole(this, Apps.READER)),
-                    ui.margins(Ui.weight(1), 0, 0, 6, 0));
-        }
-        bottom.addView(ui.button("Look for new books", v -> scan(true)), ui.margins(Ui.weight(1), 6, 0, 0, 0));
-        ui.add(col, bottom, 10);
-        col.setPadding(0, 0, 0, ui.dp(12));
+        col.setPadding(0, 0, 0, ui.dp(8));
 
         long last = Store.prefs(this).getLong("libraryScanned", 0);
-        if (System.currentTimeMillis() - last > 15 * 60_000L) scan(false);
+        if (System.currentTimeMillis() - last > 15 * 60_000L && !Library.folders(this).isEmpty()) scan(false);
         return col;
+    }
+
+    private View bookRow(List<JSONObject> books, int cols) {
+        LinearLayout r = ui.row();
+        r.setGravity(Gravity.TOP);
+        for (int i = 0; i < cols; i++) {
+            LinearLayout cell = ui.col();
+            if (i < books.size()) {
+                JSONObject b = books.get(i);
+                CoverView cv = new CoverView(this, ui);
+                cv.set(b.optString("uri"), b.optString("title"), b.optString("ext"));
+                cell.addView(cv, Ui.fill());
+                TextView t = ui.text(b.optString("title"), 14, ui.serif, ui.fg);
+                t.setMaxLines(2);
+                t.setEllipsize(TextUtils.TruncateAt.END);
+                cell.addView(t, ui.margins(Ui.fill(), 0, 6, 0, 0));
+                cell.setOnClickListener(v -> openBook(b));
+                cell.setOnLongClickListener(v -> {
+                    ui.dialog().setTitle(b.optString("title"))
+                            .setMessage(b.optString("ext").toUpperCase(Locale.ROOT)
+                                    + (b.optString("folder").isEmpty() ? "" : " · " + b.optString("folder")))
+                            .setPositiveButton("Open", (d, w) -> openBook(b))
+                            .setNeutralButton("Open with…", (d, w) -> openWith(b))
+                            .setNegativeButton("Close", null).show();
+                    return true;
+                });
+            }
+            r.addView(cell, ui.margins(Ui.weight(1), i == 0 ? 0 : 9, 0, i == cols - 1 ? 0 : 9, 0));
+        }
+        return r;
+    }
+
+    private void openWith(JSONObject b) {
+        Intent i = new Intent(Intent.ACTION_VIEW);
+        i.setDataAndType(Uri.parse(b.optString("uri")), Library.mimeFor(b.optString("ext"), b.optString("mime")));
+        i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+        try {
+            startActivity(Intent.createChooser(i, "Open with"));
+            Store.addRecent(this, b.optString("uri"), b.optString("title"), b.optString("ext"));
+        } catch (Exception e) {
+            Toast.makeText(this, "No app can open this", Toast.LENGTH_SHORT).show();
+        }
     }
 
     private void scan(boolean manual) {
@@ -666,10 +781,10 @@ public class MainActivity extends Activity {
         scanning = true;
         if (manual) Toast.makeText(this, "Looking for books…", Toast.LENGTH_SHORT).show();
         new Thread(() -> {
-            Library.scan(this);
+            try { Library.scan(this); } catch (RuntimeException ignored) {}
             runOnUiThread(() -> {
                 scanning = false;
-                if (READ.equals(tab) && !isFinishing()) render();
+                if (READ.equals(tab) && !isFinishing() && !isDestroyed()) render();
             });
         }, "margin-scan").start();
     }
@@ -688,13 +803,14 @@ public class MainActivity extends Activity {
         for (int i = 0; i < names.length; i++) names[i] = Library.folderName(folders.get(i));
         ui.dialog().setTitle("Book folders")
                 .setItems(names, (d, w) -> ui.dialog().setTitle(names[w])
-                        .setMessage("Stop listing books from this folder? The files stay where they are.")
+                        .setMessage("Stop showing books from this folder? The files stay where they are.")
                         .setPositiveButton("Remove", (x, y) -> {
                             Library.forgetFolder(this, folders.get(w));
                             scan(false);
                             render();
                         }).setNegativeButton("Keep", null).show())
                 .setPositiveButton("Add a folder", (d, w) -> pickFolder())
+                .setNeutralButton("Look for new books", (d, w) -> scan(true))
                 .setNegativeButton("Close", null).show();
     }
 
@@ -717,29 +833,61 @@ public class MainActivity extends Activity {
         }
     }
 
-    // ---- write --------------------------------------------------------------
+    // ---- notes --------------------------------------------------------------
 
     private View writePage() {
         LinearLayout col = ui.col();
-        col.addView(header("Write", ui.link("Export", v -> Backup.exportNotes(this))), Ui.fill());
-        LinearLayout acts = ui.row();
-        String hw = Apps.rolePkg(this, Apps.NOTES);
-        acts.addView(ui.solid(hw != null ? "Handwrite" : "Choose a pen app", v -> openNotesApp()),
-                ui.margins(Ui.weight(1), 0, 0, 6, 0));
-        acts.addView(ui.button("Type a note", v -> NoteActivity.newNote(this, "note")), ui.margins(Ui.weight(1), 6, 0, 6, 0));
-        acts.addView(ui.button("Journal", v -> NoteActivity.journal(this)), ui.margins(Ui.weight(1), 6, 0, 0, 0));
-        ui.add(col, acts, 4);
-        if (hw != null) ui.add(col, ui.meta("Handwrite opens " + Apps.label(this, hw) + "."), 6);
+        col.addView(header("Notes", ui.link("Export", v -> Backup.exportNotes(this))), Ui.fill());
 
-        ui.add(col, ui.label("Typed notes and journal"), 22);
+        // Handwriting first: Boox Notes.
+        String notesLabel = Apps.roleLabel(this, Apps.NOTES);
+        LinearLayout big = ui.row();
+        big.setPadding(ui.dp(22), ui.dp(22), ui.dp(22), ui.dp(22));
+        ui.press(big, ui.box(ui.fg, 1.5f, ui.bg, 12));
+        big.addView(ui.icon(R.drawable.ic_nav_write, 40, ui.fg));
+        LinearLayout bt = ui.col();
+        bt.setPadding(ui.dp(20), 0, 0, 0);
+        bt.addView(ui.text("Handwrite", 24, ui.serif, ui.fg));
+        bt.addView(ui.meta("Opens " + notesLabel));
+        big.addView(bt, Ui.weight(1));
+        big.addView(ui.text("›", 30, ui.serif, ui.muted));
+        big.setOnClickListener(v -> openRole(Apps.NOTES));
+        ui.add(col, big, 4);
+
+        LinearLayout two = ui.row();
+        two.addView(card(R.drawable.ic_type, "Quick note", "Type on paper", v -> NoteActivity.newNote(this, "note")),
+                ui.margins(Ui.weight(1), 0, 0, 7, 0));
+        two.addView(card(R.drawable.ic_journal, "Journal", "Today's page", v -> NoteActivity.journal(this)),
+                ui.margins(Ui.weight(1), 7, 0, 0, 0));
+        ui.add(col, two, 14);
+
+        List<JSONObject> notes = Store.notes(this);
+        if (notes.isEmpty()) {
+            ui.add(col, ui.meta("Typed notes, your journal and highlights you save from any app appear here."), 24);
+            return col;
+        }
+        ui.add(col, ui.label("Typed"), 30);
         ui.add(col, ui.rule(1), 8);
-        Pager<JSONObject> p = new Pager<>(this, ui, 76);
+        Pager<JSONObject> p = new Pager<>(this, ui, 74);
         pager = p;
-        p.setEmpty("No typed notes yet. Quotes you save from any app land here too.");
         col.addView(p, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
-        p.set(Store.notes(this), this::noteRow);
+        p.set(notes, this::noteRow);
         col.setPadding(0, 0, 0, ui.dp(8));
         return col;
+    }
+
+    private View card(int icon, String title, String sub, View.OnClickListener l) {
+        LinearLayout c = ui.row();
+        c.setPadding(ui.dp(16), ui.dp(16), ui.dp(16), ui.dp(16));
+        ui.press(c, ui.box(ui.muted, 1f, ui.bg, 12));
+        c.addView(ui.icon(icon, 28, ui.fg));
+        LinearLayout t = ui.col();
+        t.setPadding(ui.dp(14), 0, 0, 0);
+        t.addView(ui.text(title, 18, ui.serif, ui.fg));
+        t.addView(ui.meta(sub));
+        c.addView(t, Ui.weight(1));
+        c.setOnClickListener(l);
+        return c;
     }
 
     private View noteRow(JSONObject n) {
@@ -781,17 +929,6 @@ public class MainActivity extends Activity {
         return r;
     }
 
-    private void openNotesApp() {
-        if (!Apps.openRole(this, Apps.NOTES)) {
-            ui.dialog().setTitle("Which app do you write in?")
-                    .setMessage("Pick your handwriting app once; Margin remembers it.")
-                    .setPositiveButton("Choose", (d, w) -> pickApp("Handwriting app", p -> {
-                        Apps.setRole(this, Apps.NOTES, p);
-                        Apps.openPkg(this, p);
-                    })).setNegativeButton("Cancel", null).show();
-        }
-    }
-
     // ---- focus --------------------------------------------------------------
 
     private String focusKind = "read";
@@ -811,56 +948,67 @@ public class MainActivity extends Activity {
             c.setGravity(Gravity.CENTER_HORIZONTAL);
             c.addView(ui.label("Focusing on"), Ui.wrap());
             c.addView(ui.text(Focus.what(this), 30, ui.serif, ui.fg), Ui.wrap());
-            focusLeft = ui.text("", 140, ui.serif, ui.fg);
+            focusLeft = ui.text("", 150, ui.serif, ui.fg);
             focusLeft.setIncludeFontPadding(false);
-            c.addView(focusLeft, ui.margins(Ui.wrap(), 0, 24, 0, 0));
+            c.addView(focusLeft, ui.margins(Ui.wrap(), 0, 28, 0, 0));
             updateFocusLeft();
             long end = sp.getLong("focusEnd", 0);
             c.addView(ui.meta("minutes left · ends at " + DateFormat.getTimeFormat(this).format(new Date(end))), Ui.wrap());
             ui.add(col, c, 30);
             String k = Focus.kind(this);
-            String target = "read".equals(k) ? Apps.rolePkg(this, Apps.READER)
-                    : "write".equals(k) ? Apps.rolePkg(this, Apps.NOTES) : Focus.pkg(this);
-            if (target != null && !target.isEmpty()) {
-                final String t = target;
-                ui.add(col, ui.solid("Open " + Apps.label(this, t), v -> Apps.openPkg(this, t)), 36);
-            }
-            if ("write".equals(k)) ui.add(col, ui.button("Type in Margin", v -> NoteActivity.newNote(this, "note")), 10);
-            if ("read".equals(k)) ui.add(col, ui.button("Your books", v -> go(READ)), 10);
+            if ("read".equals(k)) ui.add(col, ui.solid("Open " + Apps.roleShort(this, Apps.READER), v -> Apps.openRole(this, Apps.READER)), 44);
+            else if ("write".equals(k)) ui.add(col, ui.solid("Open " + Apps.roleLabel(this, Apps.NOTES), v -> openRole(Apps.NOTES)), 44);
+            else if (!Focus.pkg(this).isEmpty()) ui.add(col, ui.solid("Open " + Apps.label(this, Focus.pkg(this)), v -> openApp(Focus.pkg(this))), 44);
             ui.add(col, ui.button("End session", v -> ui.dialog().setMessage("End this focus session now?")
                     .setPositiveButton("End it", (d, w) -> { Focus.finish(this, false); render(); })
-                    .setNegativeButton("Keep going", null).show()), 10);
+                    .setNegativeButton("Keep going", null).show()), 12);
             ui.add(col, ui.meta("Apps stay one extra step away until the timer ends."), 14);
             return sv;
         }
 
         if (focusMinutes == 0) focusMinutes = sp.getInt("focusLastMinutes", 25);
-        ui.add(col, ui.label("What will you focus on?"), 4);
+        // Three big choices with icons.
         LinearLayout kinds = ui.row();
-        String[][] ks = {{"read", "Reading"}, {"write", "Writing"}, {"other", focusPkg.isEmpty() ? "Other…" : Apps.label(this, focusPkg)}};
-        for (String[] o : ks) {
-            kinds.addView(ui.chip(o[1], o[0].equals(focusKind), v -> {
-                focusKind = o[0];
-                if ("other".equals(o[0])) {
-                    pickApp("Focus on which app?", p -> { focusPkg = p; render(); });
-                } else render();
-            }), ui.margins(Ui.wrap(), 0, 0, 8, 0));
+        String other = focusPkg.isEmpty() ? "Other" : Apps.label(this, focusPkg);
+        Object[][] ks = {{"read", "Reading", R.drawable.ic_nav_read}, {"write", "Writing", R.drawable.ic_nav_write},
+                {"other", other, R.drawable.ic_nav_apps}};
+        for (int i = 0; i < ks.length; i++) {
+            final String key = (String) ks[i][0];
+            boolean on = key.equals(focusKind);
+            LinearLayout c = ui.col();
+            c.setGravity(Gravity.CENTER);
+            c.setPadding(ui.dp(8), ui.dp(18), ui.dp(8), ui.dp(16));
+            c.setBackground(on ? ui.box(ui.fg, 2f, ui.soft, 12) : ui.box(ui.muted, 1f, ui.bg, 12));
+            c.addView(ui.icon((Integer) ks[i][2], 30, on ? ui.fg : ui.muted));
+            TextView l = ui.text((String) ks[i][1], 16, on ? ui.sansBold : ui.sans, on ? ui.fg : ui.muted);
+            l.setSingleLine(true);
+            l.setEllipsize(TextUtils.TruncateAt.END);
+            c.addView(l, ui.margins(Ui.wrap(), 0, 8, 0, 0));
+            c.setClickable(true);
+            c.setOnClickListener(v -> {
+                focusKind = key;
+                if ("other".equals(key)) pickApp("Focus on which app?", p -> { focusPkg = p; render(); });
+                else render();
+            });
+            kinds.addView(c, ui.margins(Ui.weight(1), i == 0 ? 0 : 6, 0, i == ks.length - 1 ? 0 : 6, 0));
         }
-        ui.add(col, kinds, 10);
+        ui.add(col, kinds, 6);
 
-        ui.add(col, ui.label("For how long?"), 26);
         LinearLayout mins = ui.row();
+        mins.setGravity(Gravity.CENTER);
         for (int m : new int[]{15, 25, 45, 60, 90}) {
             mins.addView(ui.chip(m + "", m == focusMinutes, v -> { focusMinutes = m; render(); }),
-                    ui.margins(Ui.wrap(), 0, 0, 8, 0));
+                    ui.margins(Ui.wrap(), 4, 0, 4, 0));
         }
-        mins.addView(ui.meta("minutes"));
-        ui.add(col, mins, 10);
+        ui.add(col, mins, 22);
+        TextView mm = ui.meta("minutes");
+        mm.setGravity(Gravity.CENTER);
+        ui.add(col, mm, 4);
 
-        ui.add(col, ui.solid("Start focus", v -> startFocus()), 30);
+        ui.add(col, ui.solid("Start", v -> startFocus()), 22);
 
         boolean dnd = sp.getBoolean("focusDnd", false) && Focus.dndAllowed(this);
-        TextView dn = ui.link(dnd ? "Do Not Disturb during focus: on" : "Do Not Disturb during focus: off", v -> {
+        TextView dn = ui.link(dnd ? "Do Not Disturb: on" : "Do Not Disturb: off", v -> {
             if (!Focus.dndAllowed(this)) {
                 ui.dialog().setTitle("Silence notifications while you focus?")
                         .setMessage("Android asks you to allow this once. Find Margin in the list and switch it on.")
@@ -873,15 +1021,66 @@ public class MainActivity extends Activity {
                 render();
             }
         });
-        ui.add(col, dn, 14);
+        dn.setGravity(Gravity.CENTER);
+        ui.add(col, dn, 8);
 
-        // A week of focus.
-        int[] st = Focus.stats(this);
-        ui.add(col, ui.label("This week"), 30);
-        ui.add(col, ui.body(st[0] + (st[0] == 1 ? " session" : " sessions") + " today · " + st[1]
-                + " min.  " + st[2] + " min in the last 7 days."), 6);
-        ui.add(col, weekBars(Focus.week(this)), 14);
+        // Today and the week, as pictures.
+        ui.add(col, ui.label("Today"), 30);
+        ui.add(col, ui.rule(1), 8);
+        ui.add(col, today(), 14);
+        ui.add(col, ui.label("Last 7 days, minutes of focus"), 30);
+        ui.add(col, weekBars(Focus.week(this)), 12);
         return sv;
+    }
+
+    private View today() {
+        SharedPreferences p = Store.prefs(this);
+        int goalRead = p.getInt("goalRead", 30), goalWrite = p.getInt("goalWrite", 15);
+        int[] focus = Focus.stats(this);
+        LinearLayout row = ui.row();
+        row.setGravity(Gravity.TOP);
+        if (Usage.allowed(this)) {
+            int[] u = Usage.today(this);
+            row.addView(meter("Read", u[0], goalRead), ui.margins(Ui.weight(1), 0, 0, 10, 0));
+            row.addView(meter("Write", u[1], goalWrite), ui.margins(Ui.weight(1), 10, 0, 10, 0));
+        } else {
+            LinearLayout cta = ui.col();
+            cta.addView(ui.text("Count minutes read and written", 15.5f, ui.sansBold, ui.fg));
+            cta.addView(ui.meta("Needs Usage access. Stays on this tablet."));
+            cta.setPadding(0, ui.dp(4), ui.dp(10), ui.dp(4));
+            ui.press(cta);
+            cta.setOnClickListener(v -> {
+                try { startActivity(Usage.settingsIntent(this)); }
+                catch (Exception e) { startActivity(new Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS)); }
+            });
+            row.addView(cta, Ui.weight(2));
+        }
+        LinearLayout f = ui.col();
+        f.addView(ui.text(focus[1] + " min", 24, ui.serif, ui.fg));
+        f.addView(ui.meta(focus[0] == 1 ? "1 focus session" : focus[0] + " focus sessions"));
+        f.setPadding(ui.dp(10), 0, 0, 0);
+        row.addView(f, Ui.weight(1));
+        return row;
+    }
+
+    private View meter(String name, int value, int goal) {
+        LinearLayout m = ui.col();
+        LinearLayout top = ui.row();
+        top.setGravity(Gravity.BOTTOM);
+        top.addView(ui.text(value + "", 24, ui.serif, ui.fg));
+        top.addView(ui.meta("  / " + goal + " min"));
+        m.addView(top);
+        LinearLayout bar = ui.row();
+        bar.setBackground(ui.box(ui.muted, 1, ui.bg, 4));
+        bar.setPadding(ui.dp(2), ui.dp(2), ui.dp(2), ui.dp(2));
+        float frac = goal <= 0 ? 0 : Math.min(1f, value / (float) goal);
+        View fill = new View(this);
+        fill.setBackground(ui.box(0, 0, frac >= 1f ? ui.accent : ui.fg, 3));
+        bar.addView(fill, new LinearLayout.LayoutParams(0, ui.dp(6), frac));
+        bar.addView(new View(this), new LinearLayout.LayoutParams(0, ui.dp(6), 1f - frac));
+        m.addView(bar, ui.margins(Ui.fill(), 0, 6, 0, 4));
+        m.addView(ui.meta(name + (frac >= 1f ? " · goal met" : "")));
+        return m;
     }
 
     private View weekBars(int[] mins) {
@@ -893,12 +1092,11 @@ public class MainActivity extends Activity {
         for (int i = 0; i < 7; i++) {
             LinearLayout c = ui.col();
             c.setGravity(Gravity.CENTER_HORIZONTAL | Gravity.BOTTOM);
-            TextView v = ui.meta(mins[i] > 0 ? String.valueOf(mins[i]) : "");
-            c.addView(v, Ui.wrap());
+            c.addView(ui.meta(mins[i] > 0 ? String.valueOf(mins[i]) : ""), Ui.wrap());
             View bar = new View(this);
-            bar.setBackgroundColor(i == 6 ? ui.accent : ui.fg);
-            int h = Math.max(ui.dp(2), (int) (ui.dp(90) * (mins[i] / (float) max)));
-            c.addView(bar, new LinearLayout.LayoutParams(ui.dp(22), h));
+            bar.setBackground(ui.box(0, 0, i == 6 ? ui.accent : ui.fg, 3));
+            int h = Math.max(ui.dp(3), (int) (ui.dp(90) * (mins[i] / (float) max)));
+            c.addView(bar, new LinearLayout.LayoutParams(ui.dp(18), h));
             long day = today - (6 - i) * 86_400_000L;
             c.addView(ui.meta(DateFormat.format("EEE", day).toString().substring(0, 1)), Ui.wrap());
             row.addView(c, new LinearLayout.LayoutParams(0, ui.dp(130), 1f));
@@ -916,10 +1114,10 @@ public class MainActivity extends Activity {
             requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, 3);
         }
         Focus.start(this, focusMinutes, focusKind, pkg);
-        String target = "read".equals(focusKind) ? Apps.rolePkg(this, Apps.READER)
-                : "write".equals(focusKind) ? Apps.rolePkg(this, Apps.NOTES) : pkg;
         render();
-        if (target != null && !target.isEmpty()) Apps.openPkg(this, target);
+        if ("read".equals(focusKind)) Apps.openRole(this, Apps.READER);
+        else if ("write".equals(focusKind)) openRole(Apps.NOTES);
+        else if (!pkg.isEmpty()) Apps.openPkg(this, pkg);
     }
 
     private void gateApps() {
@@ -1130,26 +1328,30 @@ public class MainActivity extends Activity {
 
     private void refreshApps() {
         appCache = null;
+        Apps.clearCache();
         if ((APPS.equals(tab) || HOME.equals(tab)) && content != null && !isFinishing()) render();
     }
 
     private View appsPage() {
         LinearLayout col = ui.col();
         if (appCache == null) appCache = Apps.load(this);
-        TextView count = ui.meta(appCache.size() + " apps");
-        col.addView(header("Apps", count), Ui.fill());
+        col.addView(header("Apps", ui.meta(appCache.size() + " apps")), Ui.fill());
         EditText q = ui.field("Find an app", false);
         q.setText(appQuery);
+        q.setImeOptions(EditorInfo.IME_ACTION_GO);
         ui.add(col, q, 0);
-        ui.add(col, ui.rule(1), 12);
-        Pager<Apps.App> p = new Pager<>(this, ui, 60);
+
+        final int cols = Math.max(3, Math.min(6, columnDp() / 112));
+        Pager<List<Apps.App>> p = new Pager<>(this, ui, 112);
         pager = p;
-        col.addView(p, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
+        col.addView(p, ui.margins(new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f), 0, 14, 0, 0));
         Runnable fill = () -> {
             String needle = appQuery.trim().toLowerCase(Locale.ROOT);
             List<Apps.App> list = new ArrayList<>();
             for (Apps.App a : appCache) if (needle.isEmpty() || a.label.toLowerCase(Locale.ROOT).contains(needle)) list.add(a);
-            p.set(list, this::appRow);
+            List<List<Apps.App>> rows = new ArrayList<>();
+            for (int i = 0; i < list.size(); i += cols) rows.add(list.subList(i, Math.min(list.size(), i + cols)));
+            p.set(rows, r -> appRow(r, cols));
         };
         fill.run();
         q.addTextChangedListener(new Watcher(t -> { appQuery = t; p.reset(); fill.run(); }));
@@ -1165,47 +1367,65 @@ public class MainActivity extends Activity {
         int hidden = Apps.hidden(this).size();
         bottom.addView(ui.link("Margin settings", v -> SettingsActivity.open(this, null)), Ui.wrap());
         bottom.addView(new View(this), Ui.weight(1));
+        if (Boox.stockHome(this) != null) {
+            bottom.addView(ui.link(Boox.isBoox(this) ? "Boox home" : "Other home", v -> Boox.openStockHome(this)),
+                    ui.margins(Ui.wrap(), 0, 0, 16, 0));
+        }
         if (hidden > 0) bottom.addView(ui.link("Hidden (" + hidden + ")", v -> hiddenDialog()), ui.margins(Ui.wrap(), 0, 0, 16, 0));
         bottom.addView(ui.link("Android settings", v -> {
-            startActivity(new Intent(Settings.ACTION_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+            try { startActivity(new Intent(Settings.ACTION_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); }
+            catch (Exception ignored) {}
         }), Ui.wrap());
-        ui.add(col, bottom, 4);
-        col.setPadding(0, 0, 0, ui.dp(6));
+        ui.add(col, bottom, 2);
+        col.setPadding(0, 0, 0, ui.dp(4));
         return col;
     }
 
-    private View appRow(Apps.App a) {
+    private View appRow(List<Apps.App> apps, int cols) {
         LinearLayout r = ui.row();
-        TextView t = ui.text(a.label, 19, ui.serif, ui.fg);
-        t.setSingleLine(true);
-        t.setEllipsize(TextUtils.TruncateAt.END);
-        r.addView(t, Ui.weight(1));
-        String k = Apps.kind(this, a.pkg);
-        boolean pinned = Apps.pinned(this).contains(a.pkg);
-        String tag = ("read".equals(k) ? "reading" : "write".equals(k) ? "writing" : "") + (pinned ? (k.isEmpty() ? "" : " · ") + "shelf" : "");
-        if (!tag.isEmpty()) r.addView(ui.meta(tag), Ui.wrap());
-        ui.press(r);
-        r.setOnClickListener(v -> Apps.open(this, a));
-        r.setOnLongClickListener(v -> { appMenu(a); return true; });
+        r.setGravity(Gravity.TOP);
+        for (int i = 0; i < cols; i++) {
+            LinearLayout cell = ui.col();
+            cell.setGravity(Gravity.CENTER_HORIZONTAL);
+            cell.setPadding(ui.dp(2), ui.dp(12), ui.dp(2), ui.dp(4));
+            if (i < apps.size()) {
+                Apps.App a = apps.get(i);
+                Drawable d = null;
+                try {
+                    d = getSystemService(LauncherApps.class).resolveActivity(
+                            new Intent(Intent.ACTION_MAIN).setComponent(a.cn).addCategory(Intent.CATEGORY_LAUNCHER), a.user)
+                            .getIcon(0);
+                } catch (Exception ignored) {}
+                if (d == null) d = appIconFor(a.pkg);
+                cell.addView(ui.appIcon(d, 46));
+                TextView t = ui.text(a.label, 13, ui.sans, ui.fg);
+                t.setGravity(Gravity.CENTER);
+                t.setMaxLines(2);
+                t.setEllipsize(TextUtils.TruncateAt.END);
+                cell.addView(t, ui.margins(Ui.fill(), 0, 8, 0, 0));
+                ui.press(cell);
+                cell.setOnClickListener(v -> Apps.open(this, a));
+                cell.setOnLongClickListener(v -> { appMenu(a); return true; });
+            }
+            r.addView(cell, Ui.weight(1));
+        }
         return r;
     }
 
     private void appMenu(Apps.App a) {
-        boolean pinned = Apps.pinned(this).contains(a.pkg);
+        boolean docked = Apps.inDock(this, a.pkg);
         String k = Apps.kind(this, a.pkg);
         String[] items = {
-                pinned ? "Remove from shelf" : "Add to home shelf",
+                docked ? "Remove from Home dock" : "Add to Home dock",
                 "read".equals(k) ? "✓ Counts as reading" : "Counts as reading",
                 "write".equals(k) ? "✓ Counts as writing" : "Counts as writing",
                 k.isEmpty() ? "✓ Doesn't count" : "Doesn't count",
-                "Hide from this list",
+                "Hide from Apps",
                 "App info"};
         ui.dialog().setTitle(a.label).setItems(items, (d, w) -> {
             switch (w) {
                 case 0:
-                    if (!pinned && Apps.pinned(this).size() >= 8) {
-                        Toast.makeText(this, "The shelf holds 8 apps", Toast.LENGTH_SHORT).show();
-                    } else Apps.togglePin(this, a.pkg);
+                    if (!Apps.toggleDock(this, a.pkg)) Toast.makeText(this, "The dock holds 6. Long-press it on Home to remove one.", Toast.LENGTH_LONG).show();
                     break;
                 case 1: Apps.setKind(this, a.pkg, "read"); break;
                 case 2: Apps.setKind(this, a.pkg, "write"); break;

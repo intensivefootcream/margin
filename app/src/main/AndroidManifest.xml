@@ -22,6 +22,35 @@
             <action android:name="android.intent.action.VIEW" />
             <data android:mimeType="*/*" />
         </intent>
+        <!-- To find the Boox home screen (it holds Boox Library and Notes). -->
+        <intent>
+            <action android:name="android.intent.action.MAIN" />
+            <category android:name="android.intent.category.HOME" />
+        </intent>
+        <!-- Boox's own apps, to find Notes, Library and the rest inside them. -->
+        <package android:name="com.onyx" />
+        <package android:name="com.onyx.android.note" />
+        <package android:name="com.onyx.note" />
+        <package android:name="com.onyx.kreader" />
+        <package android:name="com.onyx.android.library" />
+        <package android:name="com.onyx.library" />
+        <package android:name="com.onyx.dict" />
+        <package android:name="com.onyx.android.dict" />
+        <package android:name="com.onyx.calendar" />
+        <package android:name="com.onyx.android.calendar" />
+        <package android:name="com.onyx.neobrowser" />
+        <package android:name="com.onyx.android.browser" />
+        <package android:name="com.onyx.appmarket" />
+        <package android:name="com.onyx.igetshop" />
+        <package android:name="com.onyx.gallery" />
+        <package android:name="com.onyx.musicplayer" />
+        <package android:name="com.onyx.voicerecorder" />
+        <package android:name="com.onyx.aiassistant" />
+        <package android:name="com.onyx.calculator" />
+        <package android:name="com.onyx.clock" />
+        <package android:name="com.onyx.easytransfer" />
+        <package android:name="com.onyx.android.ksync" />
+        <package android:name="com.onyx.mail" />
     </queries>
 
     <application

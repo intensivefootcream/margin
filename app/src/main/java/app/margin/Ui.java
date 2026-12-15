@@ -4,7 +4,6 @@ import android.app.Activity;
 import android.app.AlertDialog;
 import android.content.Context;
 import android.content.SharedPreferences;
-import android.content.res.ColorStateList;
 import android.graphics.Color;
 import android.graphics.Paint;
 import android.graphics.Typeface;
@@ -138,6 +137,33 @@ final class Ui {
         return t;
     }
 
+    // ---- icons --------------------------------------------------------------
+
+    /** One of Margin's line icons, tinted to the palette. */
+    android.widget.ImageView icon(int res, float sizeDp, int color) {
+        android.widget.ImageView v = new android.widget.ImageView(c);
+        v.setImageResource(res);
+        v.setImageTintList(android.content.res.ColorStateList.valueOf(color));
+        v.setLayoutParams(new LinearLayout.LayoutParams(dp(sizeDp), dp(sizeDp)));
+        return v;
+    }
+
+    /** An app icon in calm greys (unless colour icons are switched on). */
+    android.widget.ImageView appIcon(Drawable d, float sizeDp) {
+        android.widget.ImageView v = new android.widget.ImageView(c);
+        if (d != null) {
+            Drawable m = d.mutate();
+            if (!Store.prefs(c).getBoolean("colorIcons", false)) {
+                android.graphics.ColorMatrix cm = new android.graphics.ColorMatrix();
+                cm.setSaturation(0);
+                m.setColorFilter(new android.graphics.ColorMatrixColorFilter(cm));
+            }
+            v.setImageDrawable(m);
+        }
+        v.setLayoutParams(new LinearLayout.LayoutParams(dp(sizeDp), dp(sizeDp)));
+        return v;
+    }
+
     // ---- shapes -------------------------------------------------------------
 
     GradientDrawable box(int stroke, float strokeDp, int fill, float radiusDp) {
@@ -194,15 +220,15 @@ final class Ui {
         return t;
     }
 
-    /** Filled button for the one main action on a screen. */
+    /** The main action on a screen: a heavier frame, not a black slab (calmer on e-ink). */
     TextView solid(CharSequence s, View.OnClickListener l) {
-        TextView t = text(s, 16, sansBold, bg);
+        TextView t = text(s, 16.5f, sansBold, fg);
         t.setGravity(Gravity.CENTER);
-        t.setMinHeight(dp(52 * Math.min(scale, 1.2f)));
+        t.setMinHeight(dp(54 * Math.min(scale, 1.2f)));
         t.setPadding(dp(18), dp(10), dp(18), dp(10));
         StateListDrawable st = new StateListDrawable();
-        st.addState(new int[]{android.R.attr.state_pressed}, box(fg, 1.5f, muted, 6));
-        st.addState(new int[]{}, box(fg, 1.5f, fg, 6));
+        st.addState(new int[]{android.R.attr.state_pressed}, box(fg, 2.5f, soft, 8));
+        st.addState(new int[]{}, box(fg, 2.5f, bg, 8));
         t.setBackground(st);
         t.setClickable(true);
         t.setFocusable(true);
@@ -212,12 +238,12 @@ final class Ui {
 
     /** A small selectable chip; selected chips are filled. */
     TextView chip(CharSequence s, boolean selected, View.OnClickListener l) {
-        TextView t = text(s, 14.5f, sansBold, selected ? bg : fg);
+        TextView t = text(s, 14.5f, selected ? sansBold : sans, selected ? fg : muted);
         t.setGravity(Gravity.CENTER);
         t.setMinHeight(dp(42));
         t.setMinWidth(dp(54));
         t.setPadding(dp(14), dp(6), dp(14), dp(6));
-        t.setBackground(box(fg, 1.2f, selected ? fg : bg, 21));
+        t.setBackground(selected ? box(fg, 2f, soft, 21) : box(muted, 1f, bg, 21));
         t.setClickable(true);
         t.setOnClickListener(l);
         return t;
@@ -230,9 +256,8 @@ final class Ui {
         e.setHintTextColor(muted);
         e.setTypeface(serif);
         e.setTextSize(TypedValue.COMPLEX_UNIT_SP, 18 * scale);
-        e.setBackground(box(fg, 1.2f, bg, 4));
+        e.setBackground(box(muted, 1f, bg, 8));
         e.setPadding(dp(14), dp(12), dp(14), dp(12));
-        e.setBackgroundTintList(ColorStateList.valueOf(fg));
         if (multiLine) {
             e.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_MULTI_LINE
                     | InputType.TYPE_TEXT_FLAG_CAP_SENTENCES);
