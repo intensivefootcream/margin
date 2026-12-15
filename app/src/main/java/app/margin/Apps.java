@@ -50,7 +50,7 @@ final class Apps {
     static String roleName(String role) {
         switch (role) {
             case READER: return "Reader";
-            case NOTES: return "Handwriting";
+            case NOTES: return "Notebook";
             case LIBRARY: return "Book library";
             case CALENDAR: return "Calendar";
             case BROWSER: return "Browser";

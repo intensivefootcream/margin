@@ -364,7 +364,8 @@ public class SettingsActivity extends Activity {
         String who = p.getString("userName", "").trim();
         String today = (who.isEmpty() ? "" : who + " · ") + "Read " + p.getInt("goalRead", 30) + " · Write " + p.getInt("goalWrite", 15) + " min a day";
         Object[] todayRow = {"today", "Today", R.drawable.ic_home_cfg, today};
-        Object[] readRow = {"reading", "Reading", R.drawable.ic_nav_read, Library.hasFolders(this) ? Library.folders(this).size() + " book folder" + (Library.folders(this).size() == 1 ? "" : "s") + " · " + Apps.roleShort(this, Apps.READER) : "No book folder yet"};
+        Object[] readRow = {"reading", "Reading", R.drawable.ic_nav_read, Library.folders(this).isEmpty() ? "No book folder yet · " + Apps.roleShort(this, Apps.READER)
+                : Library.folders(this).size() + " book folder" + (Library.folders(this).size() == 1 ? "" : "s") + " · " + Apps.roleShort(this, Apps.READER)};
         Object[] writeRow = {"writing", "Writing", R.drawable.ic_nav_write, (Ink.penPresent() ? "Pen, journal" : "Journal") + " · " + PenJournal.name(PenJournal.template(this))};
         Object[] syncRow = {"sync", "Sync notes", R.drawable.ic_cloud, sync};
         Object[][][] groups = {

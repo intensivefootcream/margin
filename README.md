@@ -95,9 +95,9 @@ To go back to the Boox launcher at any time: **Settings → Apps → Default app
 ## Usage
 
 - **First start:** a short tour shows what's where and helps with the first steps: your book folder, AI (optional) and making Margin your home screen. See it again in **Settings → About**.
-- **Page tabs** sit in a slim bar on the left, with **Settings** at its foot, so Android's own bar keeps the bottom. Prefer them along the bottom? **Settings → Home screen → Page tabs**.
+- **Page tabs** sit in a slim bar on the left, with the time, Wi-Fi, battery and **Settings** at its foot. Prefer them along the bottom? **Settings → Screen & gestures → Page tabs**.
 - **Themes (Settings → Look):** **Paper** (the default), **Clay** (warm cream and coral, lovely on colour screens) and **Monochrome** (pure black and white with bolder lines, sharpest on black-and-white e-ink). Each can be light or dark.
-- **Gestures (Settings → Gestures):** fingers only, so the pen keeps writing. Each one can be switched off or given another action (lock, clean the screen, notifications, a page, a new task or note, any app).
+- **Gestures (Settings → Screen & gestures):** fingers only, so the pen keeps writing. Each one can be switched off or given another action (lock, clean the screen, notifications, a page, a new task or note, any app).
 
   | Gesture | Does at first |
   |---|---|
@@ -108,13 +108,13 @@ To go back to the Boox launcher at any time: **Settings → Apps → Default app
   | Tap with two fingers | Cleans the screen |
   | Press and hold empty space | Nothing (choose one) |
 
-  Locking and notifications need the **Margin gestures** helper: **Settings → Gestures → Margin gestures helper → On**. Without it, every other gesture still works.
-- **More room at the top:** Android's top bar and taskbar are hidden on Margin's pages; Home shows the time, Wi-Fi and battery itself, and the other pages show them at the foot of the side bar. Swipe down from the top edge to see the bar for a moment, or keep it in **Settings → Home screen → Hide Android's top bar**. Add **Your name** there (or in the tour) and Home greets you by it.
+  Locking and notifications need the **Margin gestures** helper: **Settings → Screen & gestures → Margin gestures helper → On**. Without it, every other gesture still works.
+- **More room at the top:** Android's top bar and taskbar are hidden on Margin's pages; Home shows the time, Wi-Fi and battery itself, and the other pages show them at the foot of the side bar. Swipe down from the top edge to see the bar for a moment, or keep it in **Settings → Screen & gestures → Hide Android's top bar**. Add **Your name** in **Settings → Today** (or in the tour) and Home greets you by it.
 - **Home:** **Intention**, **Schedule** (today's calendar), **Tasks**, **Continue reading** and **Progress**, one under the other. With a pen, the intention and new tasks open a writing pad and stay in your handwriting (switch to typing in the pad, or in Settings). Tap a task to tick it, long-press to edit or delete. Today always fits one screen: on a small screen it shows fewer events, tasks and books rather than scrolling. **Notebook**, **Type**, **Journal** and **Focus** are one tap away when there is room. Tap with two fingers to clean the screen (a quick black flash that clears ghosting).
 - **Library:** your books as covers. Search, sort by Recent, A–Z or New, and turn pages by swiping sideways, tapping **Next**, or with page keys. Books you open appear on Home under **Continue reading**.
 - **Tasks from Google Tasks and Microsoft To Do** (switched on in the next update): **Settings → Tasks → + Google Tasks** or **+ Microsoft To Do**, sign in, done. Add as many accounts as you like. Their tasks sit in the same list as Margin's own, with the list's name in small grey letters. Tick, edit or delete them on Home, and choose where new typed tasks go. Home shows tasks that are due today, overdue or undated.
-- **Day summary:** with AI set up, three or four plain sentences under the date sum up your day from your intention, schedule, tasks, books and focus. It changes only when your day does. Switch it off in **Settings → Home screen → Day summary**. Email isn't included: Margin doesn't read your mail.
-- **Journal:** with a pen, **Journal** opens a paper page to write on. Only the pen writes; fingers turn pages with a sideways swipe (or tap **‹ ›**), add pages with **+ Page**, erase and undo from the top bar. Pick a template in **More** or **Settings → Home screen**: Five-minute gratitude, Evening reflection, Morning pages, Daily log, lined or dotted. **To text** asks your AI to read the pages and keeps the text with the journal, so it can be searched and synced.
+- **Day summary:** with AI set up, three or four plain sentences under the date sum up your day from your intention, schedule, tasks, books and focus. It changes only when your day does. Switch it off in **Settings → Today → Day summary**. Email isn't included: Margin doesn't read your mail.
+- **Journal:** with a pen, **Journal** opens a paper page to write on. Only the pen writes; fingers turn pages with a sideways swipe (or tap **‹ ›**), add pages with **+ Page**, erase and undo from the top bar. Pick a template in **More** or **Settings → Writing**: Five-minute gratitude, Evening reflection, Morning pages, Daily log, lined or dotted. **To text** asks your AI to read the pages and keeps the text with the journal, so it can be searched and synced.
 - **Notes:** **Notebook** opens Boox Notes. **Type a note** and **Journal** open Margin's own paper page. In a note, **✦ AI** can tidy, summarise, find tasks, ask you questions or suggest a next paragraph. **More → Send to Keep or another app** shares it.
 - **Sync notes (Settings):** every save is copied to a **folder** you pick (as Markdown, for Boox Cloud, Dropbox, Drive or Syncthing to carry) and/or to **Notion**, as pages inside a page you choose. Google doesn't offer Keep sync to personal accounts, so Keep is reached with **Send**.
 - **Focus:** choose Reading, Writing or an app, choose minutes, **Start focus**. Margin opens that app; Home shows the minutes left; the app list asks before opening during a session.
@@ -140,7 +140,7 @@ To go back to the Boox launcher at any time: **Settings → Apps → Default app
 
 <details><summary>Double-tap doesn't lock the tablet</summary>
 
-Android lets only an accessibility helper lock the screen. Open **Settings → Gestures → Margin gestures helper** and switch **Margin gestures** on. If the switch is greyed out ("restricted setting"), open **App info** for Margin → **⋮** → **Allow restricted settings**, then switch it on again. Double-tap only counts on empty space, never on a button or a list.
+Android lets only an accessibility helper lock the screen. Open **Settings → Screen & gestures → Margin gestures helper** and switch **Margin gestures** on. If the switch is greyed out ("restricted setting"), open **App info** for Margin → **⋮** → **Allow restricted settings**, then switch it on again. Double-tap only counts on empty space, never on a button or a list.
 </details>
 
 <details><summary>The pen button does nothing</summary>
@@ -160,12 +160,12 @@ Choose Margin again under the system's **Home app** setting, or use the `adb` co
 
 <details><summary>Notebook or Boox Library opens the wrong screen</summary>
 
-Boox keeps Notes and Library inside its own home app, and their screen names vary by firmware. Open **Settings → Your apps → Find Boox screens**, tap **Try it** on a few, then **Use for Notebook** or **Use for Library** on the one that works.
+Boox keeps Notes and Library inside its own home app, and their screen names vary by firmware. Open **Settings → Writing → Find Boox screens**, tap **Try it** on a few, then **Use for Notebook** or **Use for Library** on the one that works.
 </details>
 
 <details><summary>A book opens in the wrong app, or asks every time</summary>
 
-**Settings → Your apps → Reader** and choose your reader. Margin opens books there directly.
+**Settings → Reading → Reader** and choose your reader. Margin opens books there directly.
 </details>
 
 <details><summary>"Today so far" only shows focus minutes</summary>
@@ -180,7 +180,7 @@ Check the key has credit on the provider's site, then **Settings → AI → Choo
 
 <details><summary>Where are Back, Home and Recents?</summary>
 
-Margin tucks Android's bar (the taskbar, or Back, Home and Recents) away on its own pages. Swipe up from the bottom edge to show it for a moment, or keep it with **Settings → Home screen → Hide Android's bar → Off**.
+Margin tucks Android's bar (the taskbar, or Back, Home and Recents) away on its own pages. Swipe up from the bottom edge to show it for a moment, or keep it with **Settings → Screen & gestures → Hide Android's bar → Off**.
 </details>
 
 <details><summary>Google says "Google hasn't verified this app"</summary>
@@ -200,7 +200,7 @@ In the Boox launcher, long-press Margin → **App Optimization**, then turn on *
 
 <details><summary>No day summary under the date</summary>
 
-It needs AI: **Settings → AI**, add a key and tap **Test**. Then check **Settings → Home screen → Day summary** is on. It is written once and then only when your day changes, at most every half hour.
+It needs AI: **Settings → AI**, add a key and tap **Test**. Then check **Settings → Today → Day summary** is on. It is written once and then only when your day changes, at most every half hour.
 </details>
 
 <details><summary>Ghosting after switching pages</summary>
@@ -251,7 +251,7 @@ The app uses only the Android framework: no libraries.
 
 - **Built for:** Boox Note Air6 C (Android 16) and other Boox tablets; works on any Android 10+ tablet or phone, e-ink or not.
 - **Tested:** built on GitHub Actions and run on an Android 14 tablet emulator, with every page opened and 1,500 random taps and swipes, without a crash. Previews are screenshots from that emulator with demo data. **Not yet tried on a real Boox device.**
-- **Boox app package names** (NeoReader `com.onyx.kreader`, Notes and others) come from public reports; if Margin doesn't find one, choose it in **Settings → Your apps**.
+- **Boox app package names** (NeoReader `com.onyx.kreader`, Notes and others) come from public reports; if Margin doesn't find one, choose it in **Settings → Reading** or **Writing**.
 
 ## Licence
 
