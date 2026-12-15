@@ -81,19 +81,20 @@ To go back to the Boox launcher at any time: **Settings → Apps → Default app
 
 | Permission | Why | Required? |
 |---|---|---|
-| Internet | Only to reach the AI provider you set up, and Notion if you connect it | Optional (no AI or Notion, no network) |
+| Internet | Only to reach the AI provider you set up, and Notion, Google Tasks or Microsoft To Do if you connect them | Optional (nothing connected, no network) |
 | Folder access (Android's folder picker) | To list books in the folders you choose. Nothing else on the tablet | Optional |
 | Usage access | To add up minutes in reading and writing apps for "Today so far" | Optional |
 | Do Not Disturb access | To silence notifications during a focus session | Optional |
 | Notifications | A quiet "session done" notice when a focus timer ends | Optional |
 | Calendar | To show today's events under **Schedule** on Home. Read on the tablet only | Optional |
 
-**Privacy:** no account, no analytics, no ads, no Margin server. Notes, tasks, reading history and settings are stored in the app's private storage on the tablet. Your AI and Notion keys are encrypted with the tablet's hardware keystore and never included in backups. Calendar events are read on the tablet and only go to your AI provider for **Plan my day** and the **Day summary**. When you use AI, Margin sends your question (plus, only for the button you pressed, things like your task list or latest notes, and it says so) straight to your provider over HTTPS. The **Day summary** (on when AI is set up, one switch to turn off) sends a short list of today's intention, events, tasks, books and focus minutes. **Read my handwriting** sends a picture of the page or line you wrote. Plain `http://` is only allowed for a server on your own network.
+**Privacy:** no account, no analytics, no ads, no Margin server. Notes, tasks, reading history and settings are stored in the app's private storage on the tablet. Your AI and Notion keys are encrypted with the tablet's hardware keystore and never included in backups. Calendar events are read on the tablet and only go to your AI provider for **Plan my day** and the **Day summary**. When you use AI, Margin sends your question (plus, only for the button you pressed, things like your task list or latest notes, and it says so) straight to your provider over HTTPS. The **Day summary** (on when AI is set up, one switch to turn off) sends a short list of today's intention, events, tasks, books and focus minutes. **Read my handwriting** sends a picture of the page or line you wrote. Task accounts sign in on Google's or Microsoft's own page in your browser; Margin keeps only an encrypted sign-in token and talks to them directly. Plain `http://` is only allowed for a server on your own network.
 
 ## Usage
 
 - **Home:** **Intention**, **Schedule** (today's calendar), **Tasks**, **Continue reading** and **Progress**, one under the other. With a pen, the intention and new tasks open a writing pad and stay in your handwriting (switch to typing in the pad, or in Settings). Tap a task to tick it, long-press to edit or delete. Tap the date to clean the screen (a quick black flash that clears ghosting). The gear at the top opens Settings, grouped by topic. **Handwrite**, **Type**, **Journal** and **Focus** are one tap away.
 - **Library:** your books as covers. Search, sort by Recent, A–Z or New, and turn pages by swiping sideways, tapping **Next**, or with page keys. Books you open appear on Home under **Continue reading**.
+- **Tasks from Google Tasks and Microsoft To Do:** **Settings → Tasks → + Google Tasks** or **+ Microsoft To Do**, sign in, done. Add as many accounts as you like. Their tasks sit in the same list as Margin's own, with the list's name in small grey letters. Tick, edit or delete them on Home, and choose where new typed tasks go. Home shows tasks that are due today, overdue or undated.
 - **Day summary:** with AI set up, three or four plain sentences under the date sum up your day from your intention, schedule, tasks, books and focus. It changes only when your day does. Switch it off in **Settings → Home screen → Day summary**. Email isn't included: Margin doesn't read your mail.
 - **Journal:** with a pen, **Journal** opens a paper page to write on. Turn pages with **‹ ›** or a finger swipe, add pages with **+ Page**, erase and undo from the top bar. Pick a template in **More** or **Settings → Home screen**: Five-minute gratitude, Evening reflection, Morning pages, Daily log, lined or dotted. **To text** asks your AI to read the pages and keeps the text with the journal, so it can be searched and synced.
 - **Notes:** **Handwrite** opens Boox Notes. **Type a note** and **Journal** open Margin's own paper page. In a note, **✦ AI** can tidy, summarise, find tasks, ask you questions or suggest a next paragraph. **More → Send to Keep or another app** shares it.
@@ -154,6 +155,16 @@ Check the key has credit on the provider's site, then **Settings → AI → Choo
 With button navigation, Margin tucks Android's button bar away on its own pages so the tab bar can sit at the bottom. Swipe up from the bottom edge to show it. To keep it: **Settings → Home screen → Hide Android's button bar**.
 </details>
 
+<details><summary>Google says "Google hasn't verified this app"</summary>
+
+Margin is waiting for Google's free review. Tap **Advanced → Go to Margin** to continue. Margin asks only for your tasks and your email address (to name the account).
+</details>
+
+<details><summary>A work or school Microsoft account can't sign in</summary>
+
+Some organisations only allow apps their admin has approved. Ask your admin, or use a personal Microsoft account.
+</details>
+
 <details><summary>The pen lags in the journal</summary>
 
 In the Boox launcher, long-press Margin → **App Optimization**, then turn on **Rapid Draw** if your firmware has it, and pick a faster refresh mode. Margin draws with standard Android, so Boox's own Notes app will always be a little quicker.
@@ -199,6 +210,7 @@ The build is signed with the debug key unless you give it your own.
 | `PenJournal.java`, `PenJournalActivity.java` | The pen journal: pages, templates, eraser, To text |
 | `Ink.java`, `Scribe.java` | Handwriting pad and AI handwriting-to-text |
 | `Brief.java` | The AI day summary under the date |
+| `TaskSync.java`, `AuthActivity.java` | Google Tasks and Microsoft To Do accounts: browser sign-in, fetch, tick, add |
 | `Cal.java`, `Sync.java` | Today's calendar; optional note sync to a folder or Notion |
 | `AskActivity.java` | "Ask Margin" from any app's text selection or share menu |
 | `SettingsActivity.java`, `Backup.java` | Settings, export and restore |
