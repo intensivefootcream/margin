@@ -134,7 +134,7 @@ final class Ai {
         body.put("model", model);
         body.put("max_tokens", 4096);
         body.put("system", system);
-        body.put("messages", roles(msgs, "assistant", false));
+        body.put("messages", roles(msgs, "assistant", false, true));
         // Current Claude models may decline some requests; "default" fallbacks let the
         // API retry on a suitable model inside the same call instead of failing.
         boolean fallbacks = model.startsWith("claude-opus-5") || model.startsWith("claude-sonnet-5-5")
@@ -211,12 +211,47 @@ final class Ai {
     /** Converts the conversation to each provider's shape. */
     private static JSONArray roles(List<String[]> msgs, String assistantRole, boolean geminiShape)
             throws JSONException {
+        return roles(msgs, assistantRole, geminiShape, false);
+    }
+
+    /**
+     * A message may carry pictures: {role, text, jpegBase64, jpegBase64…}.
+     * Each provider wants them in its own shape.
+     */
+    private static JSONArray roles(List<String[]> msgs, String assistantRole, boolean geminiShape, boolean claudeShape)
+            throws JSONException {
         JSONArray a = new JSONArray();
         for (String[] m : msgs) {
             String role = "assistant".equals(m[0]) ? assistantRole : "user";
             JSONObject o = new JSONObject().put("role", role);
-            if (geminiShape) o.put("parts", new JSONArray().put(new JSONObject().put("text", m[1])));
-            else o.put("content", m[1]);
+            boolean pics = m.length > 2;
+            if (geminiShape) {
+                JSONArray parts = new JSONArray();
+                for (int i = 2; i < m.length; i++) {
+                    parts.put(new JSONObject().put("inline_data",
+                            new JSONObject().put("mime_type", "image/jpeg").put("data", m[i])));
+                }
+                parts.put(new JSONObject().put("text", m[1]));
+                o.put("parts", parts);
+            } else if (!pics) {
+                o.put("content", m[1]);
+            } else if (claudeShape) {
+                JSONArray content = new JSONArray();
+                for (int i = 2; i < m.length; i++) {
+                    content.put(new JSONObject().put("type", "image").put("source", new JSONObject()
+                            .put("type", "base64").put("media_type", "image/jpeg").put("data", m[i])));
+                }
+                content.put(new JSONObject().put("type", "text").put("text", m[1]));
+                o.put("content", content);
+            } else {
+                JSONArray content = new JSONArray();
+                content.put(new JSONObject().put("type", "text").put("text", m[1]));
+                for (int i = 2; i < m.length; i++) {
+                    content.put(new JSONObject().put("type", "image_url").put("image_url",
+                            new JSONObject().put("url", "data:image/jpeg;base64," + m[i])));
+                }
+                o.put("content", content);
+            }
             a.put(o);
         }
         return a;

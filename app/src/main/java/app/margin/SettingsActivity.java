@@ -106,8 +106,23 @@ public class SettingsActivity extends Activity {
                 + "launchers. In the Boox app list, set the apps you use to never freeze."), 8);
         ui.add(col, toggle("Hide Android's button bar", "hideNavBar", Ui.buttonNavigation(this),
                 "Margin's tab bar takes the bottom. Swipe up from the bottom edge to show Back, Home and Recents."), 14);
+        ui.add(col, toggle("Day summary", "dayBrief", true,
+                "3–4 sentences under the date, written by your AI from your intention, calendar, tasks and reading. "
+                + (Ai.ready(this) ? "" : "Needs AI to be set up.")), 14);
         ui.add(col, toggle("Write by hand on Home", "handInput", Ink.penPresent(),
                 "Intention and tasks open a writing pad for the pen. Off: type them."), 14);
+        ui.add(col, toggle("Journal with the pen", "journalPen", Ink.penPresent(),
+                "Journal opens as pages to write on. Off: a typed page."), 14);
+        String tpl = PenJournal.template(this);
+        ui.add(col, valueRow("Journal template", PenJournal.name(tpl), v -> {
+            String[] names = new String[PenJournal.TEMPLATES.length];
+            for (int i = 0; i < names.length; i++) names[i] = PenJournal.name(PenJournal.TEMPLATES[i]);
+            ui.dialog().setTitle("Journal template").setItems(names, (d, w) -> {
+                p.edit().putString("journalTemplate", PenJournal.TEMPLATES[w]).apply();
+                rebuild();
+            }).show();
+        }), 4);
+        ui.add(col, ui.meta(PenJournal.about(tpl)), 0);
         ui.add(col, toggle("Show Schedule on Home", "showCalendar", true,
                 "Today's events from the calendars on this tablet. Read here only, never sent anywhere."), 4);
 
@@ -274,7 +289,7 @@ public class SettingsActivity extends Activity {
                 : Sync.notionOn(this) ? "Notion" : Sync.folder(this) != null ? "Folder: " + Sync.folderName(this) : "Off";
         String look = (p.getBoolean("ink", false) ? "Ink" : "Paper") + " · " + accentName();
         Object[][][] groups = {
-                {{"home", "Home screen", R.drawable.ic_home_cfg, "Navigation bar, handwriting, schedule"},
+                {{"home", "Home screen", R.drawable.ic_home_cfg, "Day summary, handwriting, journal, schedule"},
                  {"look", "Look", R.drawable.ic_palette, look},
                  {"apps", "Your apps", R.drawable.ic_nav_apps, "Reader, Boox Notes, Library, calendar"},
                  {"books", "Books", R.drawable.ic_nav_read, Library.hasFolders(this) ? "Your book folders" : "No folder yet"}},
@@ -334,6 +349,9 @@ public class SettingsActivity extends Activity {
         section(col, "ai", "AI");
         ui.add(col, ui.meta("Bring your own key. Margin talks to the provider directly; there is no Margin "
                 + "server. You pay the provider for what you use (usually cents a day)."), 4);
+        ui.add(col, toggle("Read my handwriting", "aiHandwriting", true,
+                "Handwritten tasks, intentions and journal pages are sent to your AI as pictures and come back as text, "
+                + "so the summary, Plan my day and search can use them."), 10);
         String[] names = {"Claude", "OpenAI", "Gemini", "OpenRouter", "Other"};
         int sel = 0;
         for (int i = 0; i < Ai.PROVIDERS.length; i++) if (Ai.PROVIDERS[i].equals(aiProvider)) sel = i;

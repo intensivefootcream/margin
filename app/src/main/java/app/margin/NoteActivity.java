@@ -27,7 +27,18 @@ public class NoteActivity extends Activity {
     private long resumedAt;
     private String bodyAtResume = "";
 
+    /** Opens a note; a journal opens as pen pages when it has some or when the pen is the choice. */
     static void open(Activity a, long id) {
+        JSONObject n = Store.note(a, id);
+        if (n != null && "journal".equals(n.optString("kind"))
+                && (n.optJSONArray("pages") != null || PenJournal.byPen(a))) {
+            PenJournalActivity.open(a, id);
+            return;
+        }
+        openTyped(a, id);
+    }
+
+    static void openTyped(Activity a, long id) {
         a.startActivity(new Intent(a, NoteActivity.class).putExtra("id", id));
         a.overridePendingTransition(0, 0);
     }
@@ -219,8 +230,17 @@ public class NoteActivity extends Activity {
 
     private void moreMenu() {
         boolean pinned = note.optBoolean("pinned");
-        ui.dialog().setItems(new String[]{pinned ? "Unpin" : "Pin to top", "Send to Keep or another app", "Delete"}, (d, w) -> {
-            if (w == 0) {
+        boolean journal = "journal".equals(note.optString("kind"));
+        String[] items = journal
+                ? new String[]{pinned ? "Unpin" : "Pin to top", "Send to Keep or another app", "Delete", "Write with the pen"}
+                : new String[]{pinned ? "Unpin" : "Pin to top", "Send to Keep or another app", "Delete"};
+        ui.dialog().setItems(items, (d, w) -> {
+            if (w == 3) {
+                save();
+                Store.prefs(this).edit().putBoolean("journalPen", true).apply();
+                PenJournalActivity.open(this, note.optLong("id"));
+                finish();
+            } else if (w == 0) {
                 try { note.put("pinned", !pinned); } catch (JSONException ignored) {}
                 save();
                 Store.putNote(this, note);

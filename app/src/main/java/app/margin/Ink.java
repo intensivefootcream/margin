@@ -100,6 +100,38 @@ final class Ink {
         return p;
     }
 
+    /** Draws handwriting black on white, for the AI to read. */
+    static android.graphics.Bitmap render(String ink, int heightPx) {
+        List<float[]> strokes = parse(ink);
+        RectF b = bounds(strokes);
+        float pad = heightPx * 0.15f;
+        float s = (heightPx - 2 * pad) / Math.max(1, b.height());
+        int w = (int) Math.min(4000, b.width() * s + 2 * pad);
+        android.graphics.Bitmap bm = android.graphics.Bitmap.createBitmap(Math.max(8, w), heightPx,
+                android.graphics.Bitmap.Config.ARGB_8888);
+        Canvas c = new Canvas(bm);
+        c.drawColor(0xFFFFFFFF);
+        Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
+        p.setStyle(Paint.Style.STROKE);
+        p.setStrokeCap(Paint.Cap.ROUND);
+        p.setStrokeJoin(Paint.Join.ROUND);
+        p.setColor(0xFF000000);
+        p.setStrokeWidth(Math.max(2f, heightPx / 40f) / s);
+        c.translate(pad, pad);
+        c.scale(s, s);
+        c.translate(-b.left, -b.top);
+        for (float[] st : strokes) c.drawPath(path(st), p);
+        return bm;
+    }
+
+    static String jpeg64(android.graphics.Bitmap bm) {
+        java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream();
+        bm.compress(android.graphics.Bitmap.CompressFormat.JPEG, 82, out);
+        return android.util.Base64.encodeToString(out.toByteArray(), android.util.Base64.NO_WRAP);
+    }
+
+    static Path pathOf(float[] s) { return path(s); }
+
     /** Shows saved handwriting, scaled to the view's height, left-aligned. */
     static final class Show extends View {
         private final Ui ui;

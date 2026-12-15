@@ -337,6 +337,36 @@ public class MainActivity extends Activity {
         col.addView(head, Ui.fill());
         col.addView(ui.rule(2));
         updateClock();
+
+        // A few sentences about the day, written by your AI from what Margin knows.
+        if (Brief.on(this)) {
+            String cached = Brief.cached(this);
+            TextView brief = ui.text(cached != null ? cached : "Writing a few lines about your day…", 17,
+                    ui.serif, cached != null ? ui.fg : ui.muted);
+            brief.setLineSpacing(0, 1.3f);
+            brief.setPadding(0, ui.dp(14), 0, ui.dp(4));
+            ui.press(brief);
+            Brief.Done show = text -> runOnUiThread(() -> {
+                brief.setText(text);
+                brief.setTextColor(ui.fg);
+            });
+            brief.setOnClickListener(v -> {
+                brief.setTextColor(ui.muted);
+                Brief.refresh(this, true, show);
+            });
+            brief.setOnLongClickListener(v -> {
+                ui.dialog().setTitle("Day summary")
+                        .setMessage("Written by your AI from your intention, calendar, tasks, reading and focus. "
+                                + "Tap it to write it again. Turn it off here or in Settings → Home screen.")
+                        .setPositiveButton("Turn off", (d, w) -> {
+                            Store.prefs(this).edit().putBoolean("dayBrief", false).apply();
+                            render();
+                        }).setNegativeButton("Keep", null).show();
+                return true;
+            });
+            col.addView(brief, Ui.fill());
+            Brief.refresh(this, false, show);
+        }
         Intent bat = registerReceiver(null, new IntentFilter(Intent.ACTION_BATTERY_CHANGED));
         if (bat != null) showBattery(bat);
 
@@ -704,13 +734,15 @@ public class MainActivity extends Activity {
         entry("Intention", "What matters most today?", p.getString("intention_" + day, ""),
                 p.getString("intentionInk_" + day, ""), (text, ink) -> {
                     p.edit().putString("intention_" + day, text).putString("intentionInk_" + day, ink).apply();
+                    Scribe.intention(this, day, ink);
                     render();
                 });
     }
 
     private void addTask() {
         entry("New task", "What needs doing?", "", "", (text, ink) -> {
-            Store.addTask(this, text, ink);
+            long id = Store.addTask(this, text, ink);
+            Scribe.task(this, id, ink, null);
             render();
         });
     }
@@ -724,6 +756,7 @@ public class MainActivity extends Activity {
                     try {
                         o.put("text", text.isEmpty() ? Store.HAND_TASK : text);
                         if (Ink.has(ink)) o.put("ink", ink); else o.remove("ink");
+                        if (Ink.has(ink)) Scribe.task(this, o.optLong("id"), ink, null);
                     } catch (Exception ignored) {}
                 }
             }

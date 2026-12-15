@@ -210,10 +210,10 @@ final class Store {
 
     static void addTask(Context c, String text) { addTask(c, text, ""); }
 
-    static void addTask(Context c, String text, String ink) {
+    static long addTask(Context c, String text, String ink) {
         text = text.trim();
         boolean hand = Ink.has(ink);
-        if (text.isEmpty() && !hand) return;
+        if (text.isEmpty() && !hand) return 0;
         if (text.isEmpty()) text = HAND_TASK;
         List<JSONObject> all = list(c, TASKS);
         JSONObject t = new JSONObject();
@@ -225,6 +225,20 @@ final class Store {
         } catch (JSONException ignored) {}
         all.add(t);
         save(c, TASKS, all);
+        return t.optLong("id");
+    }
+
+    /** Sets a task's words (for handwriting read by the AI). */
+    static void setTaskText(Context c, long id, String text) {
+        synchronized (Store.class) {
+            List<JSONObject> all = list(c, TASKS);
+            for (JSONObject o : all) {
+                if (o.optLong("id") == id) {
+                    try { o.put("text", text); } catch (JSONException ignored) {}
+                }
+            }
+            save(c, TASKS, all);
+        }
     }
 
     static void toggleTask(Context c, long id) {

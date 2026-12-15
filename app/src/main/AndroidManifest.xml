@@ -83,6 +83,11 @@
         </activity>
 
         <activity
+            android:name=".PenJournalActivity"
+            android:exported="false"
+            android:resizeableActivity="true"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize" />
+        <activity
             android:name=".NoteActivity"
             android:exported="false"
             android:resizeableActivity="true"

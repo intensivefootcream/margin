@@ -42,7 +42,7 @@ It prefers Boox's own apps (NeoReader, Notes, Library, Dictionary) and falls bac
 | Long lists | Scroll, fling, fade (smears on e-ink) | Pages you turn, like a book |
 | Motion | Animations and ripples | None: every screen is drawn once |
 | Reading | One more app icon | Your book folder, opened in your reader, "Continue reading" on Home |
-| Writing | One more app icon | Handwriting app one tap away, typed notes and a daily journal built in |
+| Writing | One more app icon | Handwriting app one tap away, typed notes and a pen journal with pages and a template |
 | Focus | Nothing | A timer that puts apps one step further away, optional Do Not Disturb |
 | AI | Usually none, or tied to the maker's account | Any provider with your own key, or a model on your own computer |
 | Your data | Varies | On the tablet only; no account, no tracking |
@@ -58,9 +58,9 @@ It prefers Boox's own apps (NeoReader, Notes, Library, Dictionary) and falls bac
 | **Focus** | **Apps** | **Ask Margin** |
 | <img src="docs/images/preview-focus.jpg" width="240" alt="Focus"> | <img src="docs/images/preview-apps.jpg" width="240" alt="Apps"> | <img src="docs/images/preview-askmargin.jpg" width="240" alt="Ask Margin"> |
 | One thing, one timer, a week of focus | Every app, in calm greys | Select text in any app: explain, summarise or save it |
-| **Handwriting** | **Settings** | |
-| <img src="docs/images/preview-handwriting.jpg" width="240" alt="Handwriting a task"> | <img src="docs/images/preview-settings.jpg" width="240" alt="Settings"> | |
-| With a pen, tasks and your intention are written by hand | Grouped, with icons | |
+| **Pen journal** | **Handwriting** | **Settings** |
+| <img src="docs/images/preview-journal.jpg" width="240" alt="Pen journal"> | <img src="docs/images/preview-handwriting.jpg" width="240" alt="Handwriting a task"> | <img src="docs/images/preview-settings.jpg" width="240" alt="Settings"> |
+| Pages, an eraser and a five-minute gratitude template | With a pen, tasks and your intention are written by hand | Grouped, with icons |
 
 ## Install
 
@@ -88,12 +88,14 @@ To go back to the Boox launcher at any time: **Settings → Apps → Default app
 | Notifications | A quiet "session done" notice when a focus timer ends | Optional |
 | Calendar | To show today's events under **Schedule** on Home. Read on the tablet only | Optional |
 
-**Privacy:** no account, no analytics, no ads, no Margin server. Notes, tasks, reading history and settings are stored in the app's private storage on the tablet. Your AI and Notion keys are encrypted with the tablet's hardware keystore and never included in backups. Calendar events are read on the tablet and never sent anywhere, except into **Plan my day** if you press it. When you use AI, Margin sends your question (plus, only for the button you pressed, things like your task list or latest notes, and it says so) straight to your provider over HTTPS. Plain `http://` is only allowed for a server on your own network.
+**Privacy:** no account, no analytics, no ads, no Margin server. Notes, tasks, reading history and settings are stored in the app's private storage on the tablet. Your AI and Notion keys are encrypted with the tablet's hardware keystore and never included in backups. Calendar events are read on the tablet and only go to your AI provider for **Plan my day** and the **Day summary**. When you use AI, Margin sends your question (plus, only for the button you pressed, things like your task list or latest notes, and it says so) straight to your provider over HTTPS. The **Day summary** (on when AI is set up, one switch to turn off) sends a short list of today's intention, events, tasks, books and focus minutes. **Read my handwriting** sends a picture of the page or line you wrote. Plain `http://` is only allowed for a server on your own network.
 
 ## Usage
 
 - **Home:** **Intention**, **Schedule** (today's calendar), **Tasks**, **Continue reading** and **Progress**, one under the other. With a pen, the intention and new tasks open a writing pad and stay in your handwriting (switch to typing in the pad, or in Settings). Tap a task to tick it, long-press to edit or delete. Tap the date to clean the screen (a quick black flash that clears ghosting). The gear at the top opens Settings, grouped by topic. **Handwrite**, **Type**, **Journal** and **Focus** are one tap away.
 - **Library:** your books as covers. Search, sort by Recent, A–Z or New, and turn pages by swiping sideways, tapping **Next**, or with page keys. Books you open appear on Home under **Continue reading**.
+- **Day summary:** with AI set up, three or four plain sentences under the date sum up your day from your intention, schedule, tasks, books and focus. It changes only when your day does. Switch it off in **Settings → Home screen → Day summary**. Email isn't included: Margin doesn't read your mail.
+- **Journal:** with a pen, **Journal** opens a paper page to write on. Turn pages with **‹ ›** or a finger swipe, add pages with **+ Page**, erase and undo from the top bar. Pick a template in **More** or **Settings → Home screen**: Five-minute gratitude, Evening reflection, Morning pages, Daily log, lined or dotted. **To text** asks your AI to read the pages and keeps the text with the journal, so it can be searched and synced.
 - **Notes:** **Handwrite** opens Boox Notes. **Type a note** and **Journal** open Margin's own paper page. In a note, **✦ AI** can tidy, summarise, find tasks, ask you questions or suggest a next paragraph. **More → Send to Keep or another app** shares it.
 - **Sync notes (Settings):** every save is copied to a **folder** you pick (as Markdown, for Boox Cloud, Dropbox, Drive or Syncthing to carry) and/or to **Notion**, as pages inside a page you choose. Google doesn't offer Keep sync to personal accounts, so Keep is reached with **Send**.
 - **Focus:** choose Reading, Writing or an app, choose minutes, **Start focus**. Margin opens that app; Home shows the minutes left; the app list asks before opening during a session.
@@ -152,6 +154,16 @@ Check the key has credit on the provider's site, then **Settings → AI → Choo
 With button navigation, Margin tucks Android's button bar away on its own pages so the tab bar can sit at the bottom. Swipe up from the bottom edge to show it. To keep it: **Settings → Home screen → Hide Android's button bar**.
 </details>
 
+<details><summary>The pen lags in the journal</summary>
+
+In the Boox launcher, long-press Margin → **App Optimization**, then turn on **Rapid Draw** if your firmware has it, and pick a faster refresh mode. Margin draws with standard Android, so Boox's own Notes app will always be a little quicker.
+</details>
+
+<details><summary>No day summary under the date</summary>
+
+It needs AI: **Settings → AI**, add a key and tap **Test**. Then check **Settings → Home screen → Day summary** is on. It is written once and then only when your day changes, at most every half hour.
+</details>
+
 <details><summary>Ghosting after switching pages</summary>
 
 Tap any page title (or the date on Home) for a quick clean refresh, or turn on **Settings → Look → Clean the screen when changing pages**.
@@ -184,6 +196,10 @@ The build is signed with the debug key unless you give it your own.
 | `Ai.java`, `AiRun.java` | Claude, OpenAI, Gemini, OpenRouter and OpenAI-compatible requests, with your key |
 | `Secret.java` | Encrypts the API key with the Android Keystore |
 | `NoteActivity.java` | The typing page and its AI helpers |
+| `PenJournal.java`, `PenJournalActivity.java` | The pen journal: pages, templates, eraser, To text |
+| `Ink.java`, `Scribe.java` | Handwriting pad and AI handwriting-to-text |
+| `Brief.java` | The AI day summary under the date |
+| `Cal.java`, `Sync.java` | Today's calendar; optional note sync to a folder or Notion |
 | `AskActivity.java` | "Ask Margin" from any app's text selection or share menu |
 | `SettingsActivity.java`, `Backup.java` | Settings, export and restore |
 
