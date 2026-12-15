@@ -17,8 +17,8 @@ android {
         applicationId 'app.margin'
         minSdk 29
         targetSdk 35
-        versionCode 17
-        versionName '1.9.4'
+        versionCode 18
+        versionName '1.9.5'
         // App IDs for task sync sign-in (public, not secret). Set in gradle.properties.
         buildConfigField 'String', 'GOOGLE_CLIENT_ID', '"' + (project.findProperty('marginGoogleClientId') ?: '') + '"'
         buildConfigField 'String', 'MICROSOFT_CLIENT_ID', '"' + (project.findProperty('marginMicrosoftClientId') ?: '') + '"'

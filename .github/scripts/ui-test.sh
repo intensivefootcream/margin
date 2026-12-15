@@ -78,6 +78,11 @@ curl -s -m 20 "https://openlibrary.org/search.json?limit=2&fields=cover_i&q=Thin
 curl -s -m 20 -o /dev/null -w "cover http %{http_code} %{size_download} bytes\n" -L "https://covers.openlibrary.org/b/id/8231856-M.jpg"
 adb shell am start -n app.margin/.MainActivity --es tab home --es open handpad
 shot handpad
+tapdesc Red
+tapdesc Eraser
+shot handpadtools 3
+tapdesc Undo
+shot handpadundo 3
 adb shell input keyevent KEYCODE_BACK
 adb shell am start -n app.margin/.MainActivity --es tab home --es open settings
 shot settings

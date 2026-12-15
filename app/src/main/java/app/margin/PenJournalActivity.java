@@ -219,24 +219,8 @@ public class PenJournalActivity extends Activity {
         popup.showAsDropDown(anchor, 0, ui.dp(6));
     }
 
-    /** A round swatch; the chosen one has a ring around it. */
     private android.view.View swatch(int color, int dotDp, boolean on, String name, android.view.View.OnClickListener l) {
-        android.widget.FrameLayout f = new android.widget.FrameLayout(this);
-        android.graphics.drawable.GradientDrawable ring = new android.graphics.drawable.GradientDrawable();
-        ring.setShape(android.graphics.drawable.GradientDrawable.OVAL);
-        ring.setColor(0);
-        if (on) ring.setStroke(Math.max(2, ui.dp(2)), ui.fg);
-        f.setBackground(ring);
-        android.view.View dot = new android.view.View(this);
-        android.graphics.drawable.GradientDrawable g = new android.graphics.drawable.GradientDrawable();
-        g.setShape(android.graphics.drawable.GradientDrawable.OVAL);
-        g.setColor(color);
-        dot.setBackground(g);
-        f.addView(dot, new android.widget.FrameLayout.LayoutParams(ui.dp(dotDp), ui.dp(dotDp), Gravity.CENTER));
-        f.setContentDescription(name);
-        f.setClickable(true);
-        f.setOnClickListener(l);
-        return f;
+        return Pens.swatch(this, ui, color, dotDp, on, name, l);
     }
 
     private void more() {

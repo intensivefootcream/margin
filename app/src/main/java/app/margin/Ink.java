@@ -210,7 +210,11 @@ final class Ink {
         private final List<Integer> styles = new ArrayList<>();
         private final List<Float> cur = new ArrayList<>();
         private final Paint pen, rule;
+        private final List<Object[]> undo = new ArrayList<>(); // {"add"|"del", index, stroke, style}
         private int style;
+        private boolean erasing;
+        /** Called after each stroke written or erased, so the pen row can update. */
+        Runnable changed;
         private Path live;
         private boolean penSeen = penPresent();
 
@@ -233,7 +237,28 @@ final class Ink {
 
         boolean isEmpty() { return strokes.isEmpty(); }
 
+        void setErasing(boolean on) { erasing = on; }
+        boolean erasing() { return erasing; }
+        boolean canUndo() { return !undo.isEmpty(); }
+
+        /** Takes back the last stroke written or erased (or the last Clear). */
+        boolean undo() {
+            if (undo.isEmpty()) return false;
+            Object[] u = undo.remove(undo.size() - 1);
+            int i = (Integer) u[1];
+            if ("add".equals(u[0])) {
+                if (i < strokes.size()) { strokes.remove(i); styles.remove(i); }
+            } else {
+                i = Math.min(strokes.size(), i);
+                strokes.add(i, (float[]) u[2]);
+                styles.add(i, (Integer) u[3]);
+            }
+            invalidate();
+            return true;
+        }
+
         void clear() {
+            for (int i = strokes.size() - 1; i >= 0; i--) undo.add(new Object[]{"del", i, strokes.get(i), styles.get(i)});
             strokes.clear();
             styles.clear();
             live = null;
@@ -285,9 +310,13 @@ final class Ink {
             boolean isPen = tool == MotionEvent.TOOL_TYPE_STYLUS || tool == MotionEvent.TOOL_TYPE_ERASER;
             if (isPen) penSeen = true;
             else if (penSeen) return false;
-            if (tool == MotionEvent.TOOL_TYPE_ERASER
+            if (erasing || tool == MotionEvent.TOOL_TYPE_ERASER
                     || (e.getButtonState() & MotionEvent.BUTTON_STYLUS_PRIMARY) != 0) {
+                if (e.getActionMasked() == MotionEvent.ACTION_DOWN && getParent() != null)
+                    getParent().requestDisallowInterceptTouchEvent(true);
+                for (int h = 0; h < e.getHistorySize(); h++) erase(e.getHistoricalX(h), e.getHistoricalY(h));
                 erase(e.getX(), e.getY());
+                if (e.getActionMasked() == MotionEvent.ACTION_UP && changed != null) changed.run();
                 return true;
             }
             switch (e.getActionMasked()) {
@@ -321,9 +350,11 @@ final class Ink {
                     for (int i = 0; i < s.length; i++) s[i] = cur.get(i);
                     strokes.add(s);
                     styles.add(style);
+                    undo.add(new Object[]{"add", strokes.size() - 1, s, style});
                     cur.clear();
                     live = null;
                     dirty(s);
+                    if (changed != null) changed.run();
                     return true;
                 case MotionEvent.ACTION_CANCEL:
                     cur.clear();
@@ -359,6 +390,7 @@ final class Ink {
                 float[] s = strokes.get(i);
                 for (int j = 0; j + 1 < s.length; j += 2) {
                     if (Math.abs(s[j] - x) < r && Math.abs(s[j + 1] - y) < r) {
+                        undo.add(new Object[]{"del", i, s, styles.get(i)});
                         strokes.remove(i);
                         styles.remove(i);
                         dirty(s);

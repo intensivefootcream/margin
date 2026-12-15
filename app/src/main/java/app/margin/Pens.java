@@ -42,4 +42,25 @@ final class Pens {
     /** The pen you write with now (colour and size), kept between pages and days. */
     static int pen(Context c) { return Store.prefs(c).getInt("penStyle", 0) & 0xFF; }
     static void setPen(Context c, int style) { Store.prefs(c).edit().putInt("penStyle", style & 0xFF).apply(); }
+
+    /** A round swatch; the chosen one has a ring around it. */
+    static android.view.View swatch(Context c, Ui ui, int color, int dotDp, boolean on, String name,
+                                    android.view.View.OnClickListener l) {
+        android.widget.FrameLayout f = new android.widget.FrameLayout(c);
+        android.graphics.drawable.GradientDrawable ring = new android.graphics.drawable.GradientDrawable();
+        ring.setShape(android.graphics.drawable.GradientDrawable.OVAL);
+        ring.setColor(0);
+        if (on) ring.setStroke(Math.max(2, ui.dp(2)), ui.fg);
+        f.setBackground(ring);
+        android.view.View dot = new android.view.View(c);
+        android.graphics.drawable.GradientDrawable g = new android.graphics.drawable.GradientDrawable();
+        g.setShape(android.graphics.drawable.GradientDrawable.OVAL);
+        g.setColor(color);
+        dot.setBackground(g);
+        f.addView(dot, new android.widget.FrameLayout.LayoutParams(ui.dp(dotDp), ui.dp(dotDp), android.view.Gravity.CENTER));
+        f.setContentDescription(name);
+        f.setClickable(true);
+        f.setOnClickListener(l);
+        return f;
+    }
 }

@@ -927,10 +927,44 @@ public class MainActivity extends Activity {
         box.setPadding(ui.dp(20), ui.dp(4), ui.dp(20), 0);
         Ink.Pad pad = new Ink.Pad(this, ui, ink);
         box.addView(pad, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ui.dp(76)));
+        box.addView(ui.meta(hint), ui.margins(Ui.fill(), 0, 6, 0, 0));
+        // A slim pen row: colour, eraser, undo, clear. The same pen as the journal's pen box.
         LinearLayout tools = ui.row();
-        tools.addView(ui.meta(hint), Ui.weight(1));
-        tools.addView(ui.link("Clear", v -> pad.clear()), Ui.wrap());
-        box.addView(tools, ui.margins(Ui.fill(), 0, 6, 0, 0));
+        tools.setGravity(Gravity.CENTER_VERTICAL);
+        View eraser = ui.iconButton(R.drawable.ic_eraser, "Eraser", null);
+        View undo = ui.iconButton(R.drawable.ic_undo, "Undo", null);
+        LinearLayout dots = ui.row();
+        dots.setGravity(Gravity.CENTER_VERTICAL);
+        Runnable[] sync = new Runnable[1];
+        sync[0] = () -> {
+            int pen = Pens.pen(this);
+            dots.removeAllViews();
+            for (int i = 0; i < Pens.COLOR_NAMES.length; i++) {
+                final int ci = i;
+                boolean on = !pad.erasing() && Pens.color(pen) == i;
+                dots.addView(Pens.swatch(this, ui, Pens.colorValue(ui, i), 20, on, Pens.COLOR_NAMES[i], v -> {
+                    Pens.setPen(this, Pens.make(ci, Pens.size(Pens.pen(this)), false));
+                    pad.setErasing(false);
+                    sync[0].run();
+                }), ui.margins(new LinearLayout.LayoutParams(ui.dp(36), ui.dp(36)), 0, 0, 2, 0));
+            }
+            eraser.setBackground(pad.erasing() ? ui.box(ui.fg, 1.5f, ui.soft, 22) : ui.box(ui.line, 1f, ui.bg, 22));
+            undo.setAlpha(pad.canUndo() ? 1f : 0.35f);
+        };
+        eraser.setOnClickListener(v -> { pad.setErasing(!pad.erasing()); sync[0].run(); });
+        undo.setOnClickListener(v -> { pad.undo(); sync[0].run(); });
+        pad.changed = () -> sync[0].run();
+        sync[0].run();
+        tools.addView(dots, Ui.wrap());
+        tools.addView(eraser, ui.margins(new LinearLayout.LayoutParams(ui.dp(40), ui.dp(40)), 6, 0, 6, 0));
+        tools.addView(undo, ui.margins(new LinearLayout.LayoutParams(ui.dp(40), ui.dp(40)), 0, 0, 6, 0));
+        tools.addView(new android.widget.Space(this), Ui.weight(1));
+        tools.addView(ui.link("Clear", v -> { pad.clear(); sync[0].run(); }), Ui.wrap());
+        android.widget.HorizontalScrollView hs = new android.widget.HorizontalScrollView(this);
+        hs.setHorizontalScrollBarEnabled(false);
+        hs.setFillViewport(true);
+        hs.addView(tools, new ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        box.addView(hs, ui.margins(Ui.fill(), 0, 8, 0, 0));
         AlertDialog d = ui.dialog().setTitle(title).setView(box)
                 .setPositiveButton("Save", (x, w) -> {
                     String s = pad.encode();
