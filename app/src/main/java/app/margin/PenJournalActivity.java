@@ -45,7 +45,7 @@ public class PenJournalActivity extends Activity {
         if (template.isEmpty()) template = PenJournal.template(this);
         JSONArray pa = note.optJSONArray("pages");
         if (pa != null) for (int i = 0; i < pa.length(); i++) pages.add(pa.optString(i));
-        if (pages.isEmpty()) pages.add("");
+        padPages();
 
         LinearLayout col = ui.col();
         col.setFitsSystemWindows(true);
@@ -92,6 +92,23 @@ public class PenJournalActivity extends Activity {
         if (page == 0 && !note.optString("title").isEmpty()) date = note.optString("title");
         view.set(template, page, date, pages.get(page));
         counter.setText("Page " + (page + 1) + " of " + pages.size() + " · " + PenJournal.name(template));
+    }
+
+    /** A template with a morning and an evening page starts with both. */
+    private void padPages() {
+        while (pages.size() < PenJournal.sections(template)) pages.add("");
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        Ui.tuckNavigation(this);
+    }
+
+    @Override
+    public void onWindowFocusChanged(boolean hasFocus) {
+        super.onWindowFocusChanged(hasFocus);
+        if (hasFocus) Ui.tuckNavigation(this);
     }
 
     private void keep() {
@@ -162,6 +179,7 @@ public class PenJournalActivity extends Activity {
             Store.prefs(this).edit().putString("journalTemplate", template).apply();
             dirty = true;
             keep();
+            padPages();
             save();
             show();
             Toast.makeText(this, PenJournal.about(template), Toast.LENGTH_LONG).show();

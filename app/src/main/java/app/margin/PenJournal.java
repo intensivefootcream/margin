@@ -84,6 +84,25 @@ final class PenJournal {
         }
     }
 
+    /** Pages a template starts with: one per heading (the gratitude journal has a morning and an evening page). */
+    static int sections(String t) {
+        int n = 0;
+        for (Object[] b : blocks(t)) if ((Boolean) b[2]) n++;
+        return Math.max(1, n);
+    }
+
+    /** The blocks drawn on one page: the page's own section, nothing after the template's pages. */
+    private static java.util.List<Object[]> blocksFor(String t, int page) {
+        java.util.List<Object[]> out = new java.util.ArrayList<>();
+        int section = -1;
+        boolean heads = sections(t) > 1;
+        for (Object[] b : blocks(t)) {
+            if ((Boolean) b[2]) section++;
+            if (!heads ? page == 0 : section == page) out.add(b);
+        }
+        return out;
+    }
+
     static boolean dotted(String t, int page) {
         return "dots".equals(t) || "daily".equals(t);
     }
@@ -194,8 +213,8 @@ final class PenJournal {
                 c.drawRect(left, y, right, y + Math.max(1, 2 * u), d);
                 y += 30 * u;
             }
-            if (pageIndex == 0) {
-                for (Object[] b : blocks(template)) {
+            {
+                for (Object[] b : blocksFor(template, pageIndex)) {
                     String text = (String) b[0];
                     int lines = (Integer) b[1];
                     boolean isHead = (Boolean) b[2];

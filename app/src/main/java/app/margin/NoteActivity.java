@@ -116,6 +116,7 @@ public class NoteActivity extends Activity {
     @Override
     protected void onResume() {
         super.onResume();
+        Ui.tuckNavigation(this);
         resumedAt = System.currentTimeMillis();
         bodyAtResume = body == null ? "" : body.getText().toString();
     }
@@ -257,5 +258,11 @@ public class NoteActivity extends Activity {
                         }).setNegativeButton("Keep", null).show();
             }
         }).show();
+    }
+
+    @Override
+    public void onWindowFocusChanged(boolean hasFocus) {
+        super.onWindowFocusChanged(hasFocus);
+        if (hasFocus) Ui.tuckNavigation(this);
     }
 }

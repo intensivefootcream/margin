@@ -54,6 +54,7 @@ public class SettingsActivity extends Activity {
     @Override
     protected void onResume() {
         super.onResume();
+        Ui.tuckNavigation(this);
         build();
     }
 
@@ -124,7 +125,7 @@ public class SettingsActivity extends Activity {
         }), 4);
         ui.add(col, ui.meta(PenJournal.about(tpl)), 0);
         ui.add(col, toggle("Show Schedule on Home", "showCalendar", true,
-                "Today's events from the calendars on this tablet. Read here only, never sent anywhere."), 4);
+                "Today's events from the calendars on this tablet. Only your AI sees them, for the day summary and Plan my day."), 4);
 
         // Look.
         section(col, "look", "Look");
@@ -688,5 +689,11 @@ public class SettingsActivity extends Activity {
         } catch (Exception e) {
             Toast.makeText(this, "That didn't work: " + e.getMessage(), Toast.LENGTH_LONG).show();
         }
+    }
+
+    @Override
+    public void onWindowFocusChanged(boolean hasFocus) {
+        super.onWindowFocusChanged(hasFocus);
+        if (hasFocus) Ui.tuckNavigation(this);
     }
 }
