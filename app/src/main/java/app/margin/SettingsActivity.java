@@ -182,6 +182,38 @@ public class SettingsActivity extends Activity {
         // AI.
         aiSection(col);
 
+        // Sync notes to the user's own cloud.
+        section(col, "sync", "Sync notes");
+        ui.add(col, ui.meta("Every time you save, Margin copies the note to places you own. Nothing goes through Margin."), 4);
+        String fname = Sync.folderName(this);
+        ui.add(col, valueRow("Folder", fname == null ? "Off" : fname, v -> {
+            if (fname == null) {
+                startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE), Sync.REQ_FOLDER);
+            } else {
+                ui.dialog().setTitle("Notes are copied to " + fname)
+                        .setPositiveButton("Choose another", (d, w) -> startActivityForResult(
+                                new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE), Sync.REQ_FOLDER))
+                        .setNeutralButton("Stop", (d, w) -> { Sync.setFolder(this, null); rebuild(); })
+                        .setNegativeButton("Close", null).show();
+            }
+        }), 8);
+        ui.add(col, ui.meta("Each note as a Markdown file. Pick a folder your cloud app syncs (Boox Cloud, Dropbox, Drive, Syncthing…)."), 0);
+        String nt = p.getString("notionTitle", null);
+        ui.add(col, valueRow("Notion", Sync.notionOn(this) ? (nt != null ? nt : "On") : "Off", v -> notionDialog()), 8);
+        ui.add(col, ui.meta("Each note becomes a page inside a Notion page you choose."), 0);
+        ui.add(col, valueRow("Google Keep", "Send from a note", v -> ui.dialog().setTitle("Google Keep")
+                .setMessage("Google doesn't let apps sync with personal Keep accounts. In a note, tap More → Send to Keep or another app.")
+                .setPositiveButton("OK", null).show()), 8);
+        if (Sync.any(this)) {
+            ui.add(col, ui.button("Copy all notes now", v -> {
+                Toast.makeText(this, "Copying…", Toast.LENGTH_SHORT).show();
+                new Thread(() -> {
+                    String msg = Sync.all(this);
+                    runOnUiThread(() -> ui.dialog().setMessage(msg).setPositiveButton("OK", null).show());
+                }).start();
+            }), 12);
+        }
+
         // Backup.
         section(col, "backup", "Your data");
         ui.add(col, ui.meta("Everything stays on this tablet. Keep a copy wherever you like."), 4);
@@ -386,6 +418,47 @@ public class SettingsActivity extends Activity {
         return chips(l, sel, i -> num.v(values[i]));
     }
 
+    /** Connect Notion: three short steps, two fields, checked before saving. */
+    private void notionDialog() {
+        LinearLayout box = ui.col();
+        box.setPadding(ui.dp(22), ui.dp(4), ui.dp(22), 0);
+        box.addView(ui.body("1. Open notion.so/profile/integrations → New integration → copy its key.\n"
+                + "2. Open the Notion page for your notes → ••• → Connections → add that integration.\n"
+                + "3. Copy the page's link (Share → Copy link)."));
+        android.widget.EditText key = ui.field("Integration key", false);
+        android.widget.EditText link = ui.field("Page link", false);
+        box.addView(key, ui.margins(Ui.fill(), 0, 14, 0, 0));
+        box.addView(link, ui.margins(Ui.fill(), 0, 10, 0, 0));
+        android.app.AlertDialog.Builder b = ui.dialog().setTitle("Notion").setView(box)
+                .setPositiveButton("Connect", (d, w) -> {
+                    String k = key.getText().toString().trim();
+                    String page = Sync.pageId(link.getText().toString());
+                    if (k.isEmpty() || page == null) {
+                        Toast.makeText(this, k.isEmpty() ? "Paste the integration key" : "That link has no page in it", Toast.LENGTH_LONG).show();
+                        return;
+                    }
+                    Toast.makeText(this, "Checking…", Toast.LENGTH_SHORT).show();
+                    new Thread(() -> {
+                        try {
+                            String title = Sync.testNotion(k, page);
+                            Sync.setNotion(this, k, page);
+                            p.edit().putString("notionTitle", title).apply();
+                            String msg = Sync.all(this);
+                            runOnUiThread(() -> {
+                                ui.dialog().setTitle("Connected to " + title).setMessage(msg).setPositiveButton("OK", null).show();
+                                rebuild();
+                            });
+                        } catch (Exception e) {
+                            runOnUiThread(() -> ui.dialog().setTitle("Couldn't connect").setMessage(e.getMessage())
+                                    .setPositiveButton("OK", null).show());
+                        }
+                    }).start();
+                })
+                .setNegativeButton("Cancel", null);
+        if (Sync.notionOn(this)) b.setNeutralButton("Disconnect", (d, w) -> { Sync.setNotion(this, null, null); rebuild(); });
+        b.show();
+    }
+
     private View valueRow(String name, String value, View.OnClickListener l) {
         LinearLayout r = ui.row();
         r.setMinimumHeight(ui.dp(54));
@@ -496,6 +569,11 @@ public class SettingsActivity extends Activity {
                 case REQ_FOLDER:
                     Library.keepFolder(this, u);
                     p.edit().putLong("libraryScanned", 0).apply();
+                    break;
+                case Sync.REQ_FOLDER:
+                    Sync.setFolder(this, u);
+                    Toast.makeText(this, "Notes will be copied to " + Sync.folderName(this), Toast.LENGTH_SHORT).show();
+                    new Thread(() -> Sync.all(this)).start();
                     break;
                 case Backup.REQ_NOTES:
                     Backup.writeTo(this, u, Backup.notesMarkdown(this));

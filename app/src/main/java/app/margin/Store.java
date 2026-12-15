@@ -103,17 +103,42 @@ final class Store {
         return null;
     }
 
+    private static final String[] SYNC_KEYS = {"syncFile", "notionId"};
+
     static void putNote(Context c, JSONObject note) {
-        List<JSONObject> all = list(c, NOTES);
-        boolean found = false;
-        for (int i = 0; i < all.size(); i++) {
-            if (all.get(i).optLong("id") == note.optLong("id")) {
-                all.set(i, note);
-                found = true;
+        synchronized (Store.class) {
+            List<JSONObject> all = list(c, NOTES);
+            boolean found = false;
+            for (int i = 0; i < all.size(); i++) {
+                JSONObject old = all.get(i);
+                if (old.optLong("id") == note.optLong("id")) {
+                    // Keep where the note was copied to, even if the caller's copy is older.
+                    for (String k : SYNC_KEYS) {
+                        if (!note.has(k) && old.has(k)) {
+                            try { note.put(k, old.opt(k)); } catch (JSONException ignored) {}
+                        }
+                    }
+                    all.set(i, note);
+                    found = true;
+                }
             }
+            if (!found) all.add(note);
+            save(c, NOTES, all);
         }
-        if (!found) all.add(note);
-        save(c, NOTES, all);
+        Sync.note(c, note);
+    }
+
+    /** Sets one field of a stored note without syncing it again. */
+    static void setNoteField(Context c, long id, String key, String value) {
+        synchronized (Store.class) {
+            List<JSONObject> all = list(c, NOTES);
+            for (JSONObject o : all) {
+                if (o.optLong("id") == id) {
+                    try { o.put(key, value); } catch (JSONException ignored) {}
+                }
+            }
+            save(c, NOTES, all);
+        }
     }
 
     static void deleteNote(Context c, long id) {

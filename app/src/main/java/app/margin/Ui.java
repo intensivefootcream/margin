@@ -129,11 +129,19 @@ final class Ui {
     TextView meta(CharSequence s) { return text(s, 13.5f, sans, muted); }
 
     /** Underlined text that acts like a link. */
+    /** A small, quiet button: a word in a thin rounded frame (no underlined links). */
     TextView link(CharSequence s, View.OnClickListener l) {
-        TextView t = text(s, 15, sansBold, fg);
-        t.setPaintFlags(t.getPaintFlags() | Paint.UNDERLINE_TEXT_FLAG);
-        t.setPadding(dp(4), dp(10), dp(4), dp(10));
-        press(t);
+        TextView t = text(s, 14, sans, fg);
+        t.setGravity(android.view.Gravity.CENTER);
+        t.setSingleLine(true);
+        t.setPadding(dp(16), dp(7), dp(16), dp(7));
+        t.setMinHeight(dp(36));
+        StateListDrawable st = new StateListDrawable();
+        st.addState(new int[]{android.R.attr.state_pressed}, box(fg, 1f, soft, 18));
+        st.addState(new int[]{}, box(muted, 1f, bg, 18));
+        t.setBackground(st);
+        t.setClickable(true);
+        t.setFocusable(true);
         t.setOnClickListener(l);
         return t;
     }

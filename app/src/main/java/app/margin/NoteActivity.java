@@ -144,7 +144,10 @@ public class NoteActivity extends Activity {
     private void updateStatus() {
         String b = body.getText().toString().trim();
         int words = b.isEmpty() ? 0 : b.split("\\s+").length;
-        status.setText(words + (words == 1 ? " word" : " words") + " · saved on this tablet");
+        String where = Sync.notionOn(this) && Sync.folder(this) != null ? "saved and copied to Notion and your folder"
+                : Sync.notionOn(this) ? "saved and copied to Notion" : Sync.folder(this) != null ? "saved and copied to your folder"
+                : "saved on this tablet";
+        status.setText(words + (words == 1 ? " word" : " words") + " · " + where);
     }
 
     private String text() {
@@ -216,7 +219,7 @@ public class NoteActivity extends Activity {
 
     private void moreMenu() {
         boolean pinned = note.optBoolean("pinned");
-        ui.dialog().setItems(new String[]{pinned ? "Unpin" : "Pin to top", "Share as text", "Delete"}, (d, w) -> {
+        ui.dialog().setItems(new String[]{pinned ? "Unpin" : "Pin to top", "Send to Keep or another app", "Delete"}, (d, w) -> {
             if (w == 0) {
                 try { note.put("pinned", !pinned); } catch (JSONException ignored) {}
                 save();
@@ -224,7 +227,7 @@ public class NoteActivity extends Activity {
             } else if (w == 1) {
                 save();
                 Intent s = new Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text());
-                startActivity(Intent.createChooser(s, "Share note"));
+                startActivity(Intent.createChooser(s, "Send note to"));
             } else {
                 ui.dialog().setMessage("Delete this note? This can't be undone.")
                         .setPositiveButton("Delete", (x, y) -> {

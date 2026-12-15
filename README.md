@@ -78,19 +78,21 @@ To go back to the Boox launcher at any time: **Settings → Apps → Default app
 
 | Permission | Why | Required? |
 |---|---|---|
-| Internet | Only to send what you ask to the AI provider you set up | Optional (no AI, no network) |
+| Internet | Only to reach the AI provider you set up, and Notion if you connect it | Optional (no AI or Notion, no network) |
 | Folder access (Android's folder picker) | To list books in the folders you choose. Nothing else on the tablet | Optional |
 | Usage access | To add up minutes in reading and writing apps for "Today so far" | Optional |
 | Do Not Disturb access | To silence notifications during a focus session | Optional |
 | Notifications | A quiet "session done" notice when a focus timer ends | Optional |
+| Calendar | To show today's events under **Schedule** on Home. Read on the tablet only | Optional |
 
-**Privacy:** no account, no analytics, no ads, no Margin server. Notes, tasks, reading history and settings are stored in the app's private storage on the tablet. Your AI key is encrypted with the tablet's hardware keystore and never included in backups. When you use AI, Margin sends your question (plus, only for the button you pressed, things like your task list or latest notes, and it says so) straight to your provider over HTTPS. Plain `http://` is only allowed for a server on your own network.
+**Privacy:** no account, no analytics, no ads, no Margin server. Notes, tasks, reading history and settings are stored in the app's private storage on the tablet. Your AI and Notion keys are encrypted with the tablet's hardware keystore and never included in backups. Calendar events are read on the tablet and never sent anywhere, except into **Plan my day** if you press it. When you use AI, Margin sends your question (plus, only for the button you pressed, things like your task list or latest notes, and it says so) straight to your provider over HTTPS. Plain `http://` is only allowed for a server on your own network.
 
 ## Usage
 
-- **Home:** tap the intention to write it. Tap a task to tick it, long-press to edit or delete. Tap the date to clean the screen (a quick black flash that clears ghosting). Long-press the date for settings. **Handwrite**, **Type**, **Journal** and **Focus** are one tap away.
-- **Library:** your books as covers. Search, sort by Recent, A–Z or New, and turn pages by swiping sideways, tapping **Next**, or with page keys. Books you open appear on Home under **Now reading**.
-- **Notes:** **Handwrite** opens Boox Notes. **Type a note** and **Journal** open Margin's own paper page. In a note, **✦ AI** can tidy, summarise, find tasks, ask you questions or suggest a next paragraph.
+- **Home:** **Intention**, **Schedule** (today's calendar), **Tasks**, **Continue reading** and **Progress**, one under the other. With a pen, the intention and new tasks open a writing pad and stay in your handwriting (switch to typing in the pad, or in Settings). Tap a task to tick it, long-press to edit or delete. Tap the date to clean the screen (a quick black flash that clears ghosting). Long-press the date for settings. **Handwrite**, **Type**, **Journal** and **Focus** are one tap away.
+- **Library:** your books as covers. Search, sort by Recent, A–Z or New, and turn pages by swiping sideways, tapping **Next**, or with page keys. Books you open appear on Home under **Continue reading**.
+- **Notes:** **Handwrite** opens Boox Notes. **Type a note** and **Journal** open Margin's own paper page. In a note, **✦ AI** can tidy, summarise, find tasks, ask you questions or suggest a next paragraph. **More → Send to Keep or another app** shares it.
+- **Sync notes (Settings):** every save is copied to a **folder** you pick (as Markdown, for Boox Cloud, Dropbox, Drive or Syncthing to carry) and/or to **Notion**, as pages inside a page you choose. Google doesn't offer Keep sync to personal accounts, so Keep is reached with **Send**.
 - **Focus:** choose Reading, Writing or an app, choose minutes, **Start focus**. Margin opens that app; Home shows the minutes left; the app list asks before opening during a session.
 - **Ask:** **Plan my day**, **Tidy my notes**, **Reflect on today**, **Weekly review**, or ask anything. Answers can become tasks or notes.
 - **Ask Margin anywhere:** select text in NeoReader, a browser or any app, choose **Ask Margin** from the menu (or Share → Ask Margin): Explain or Define, Summarise, Translate, Questions, or **Save as highlight**.
