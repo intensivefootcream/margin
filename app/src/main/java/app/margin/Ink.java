@@ -179,14 +179,17 @@ final class Ink {
         }
     }
 
-    /** A sheet to write on. Once a pen touches it, fingers are ignored (palm rejection). */
+    /**
+     * A sheet to write on. Only the pen writes: fingers and palms are ignored.
+     * (On a device without a pen, a finger writes, so the pad still works.)
+     */
     static final class Pad extends View {
         private final Ui ui;
         private final List<float[]> strokes = new ArrayList<>(); // in px
         private final List<Float> cur = new ArrayList<>();
         private final Paint pen, rule;
         private Path live;
-        private boolean penSeen;
+        private boolean penSeen = penPresent();
 
         Pad(Context c, Ui ui, String existing) {
             super(c);

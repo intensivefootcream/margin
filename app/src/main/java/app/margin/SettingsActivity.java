@@ -210,30 +210,32 @@ public class SettingsActivity extends Activity {
         // AI.
         aiSection(col);
 
-        // Tasks from Google Tasks and Microsoft To Do.
-        section(col, "tasks", "Tasks");
-        ui.add(col, ui.meta("Show tasks from Google Tasks and Microsoft To Do with Margin's own, in one list on Home. "
-                + "Off until you add an account. Tasks go straight between this tablet and Google or Microsoft."), 4);
-        for (org.json.JSONObject ta : TaskSync.accounts(this)) ui.add(col, accountCard(ta), 14);
-        LinearLayout adds = ui.row();
-        adds.addView(ui.button("+ Google Tasks", v -> addAccount(TaskSync.GOOGLE)), ui.margins(Ui.weight(1), 0, 0, 6, 0));
-        adds.addView(ui.button("+ Microsoft To Do", v -> addAccount(TaskSync.MICROSOFT)), ui.margins(Ui.weight(1), 6, 0, 0, 0));
-        ui.add(col, adds, 14);
-        ui.add(col, ui.meta("Add as many accounts as you like, even two from the same service."), 6);
-        if (TaskSync.any(this)) {
-            ui.add(col, valueRow("New tasks go to", TaskSync.targetName(this), v -> pickTaskTarget()), 12);
-            ui.add(col, ui.meta("Typed tasks go there. Handwritten ones stay in Margin."), 0);
-            ui.add(col, ui.button("Sync now", v -> {
-                Toast.makeText(this, "Syncing…", Toast.LENGTH_SHORT).show();
-                TaskSync.refresh(this, true, err -> runOnUiThread(() -> {
-                    Toast.makeText(this, err == null ? "Tasks are up to date" : err, Toast.LENGTH_LONG).show();
-                    rebuild();
-                }));
-            }), 14);
+        // Tasks from Google Tasks and Microsoft To Do (once this copy can sign in).
+        if (TaskSync.available(this)) {
+            section(col, "tasks", "Tasks");
+            ui.add(col, ui.meta("Show tasks from Google Tasks and Microsoft To Do with Margin's own, in one list on Home. "
+                    + "Off until you add an account. Tasks go straight between this tablet and Google or Microsoft."), 4);
+            for (org.json.JSONObject ta : TaskSync.accounts(this)) ui.add(col, accountCard(ta), 14);
+            LinearLayout adds = ui.row();
+            adds.addView(ui.button("+ Google Tasks", v -> addAccount(TaskSync.GOOGLE)), ui.margins(Ui.weight(1), 0, 0, 6, 0));
+            adds.addView(ui.button("+ Microsoft To Do", v -> addAccount(TaskSync.MICROSOFT)), ui.margins(Ui.weight(1), 6, 0, 0, 0));
+            ui.add(col, adds, 14);
+            ui.add(col, ui.meta("Add as many accounts as you like, even two from the same service."), 6);
+            if (TaskSync.any(this)) {
+                ui.add(col, valueRow("New tasks go to", TaskSync.targetName(this), v -> pickTaskTarget()), 12);
+                ui.add(col, ui.meta("Typed tasks go there. Handwritten ones stay in Margin."), 0);
+                ui.add(col, ui.button("Sync now", v -> {
+                    Toast.makeText(this, "Syncing…", Toast.LENGTH_SHORT).show();
+                    TaskSync.refresh(this, true, err -> runOnUiThread(() -> {
+                        Toast.makeText(this, err == null ? "Tasks are up to date" : err, Toast.LENGTH_LONG).show();
+                        rebuild();
+                    }));
+                }), 14);
+            }
+            ui.add(col, valueRow("Sign-in app IDs", TaskSync.ownId(this, TaskSync.GOOGLE) || TaskSync.ownId(this, TaskSync.MICROSOFT)
+                    ? "Your own" : "Built in", v -> appIdDialog()), 10);
+            ui.add(col, ui.meta("Optional: use your own Google or Microsoft app ID instead of Margin's."), 0);
         }
-        ui.add(col, valueRow("Sign-in app IDs", TaskSync.ownId(this, TaskSync.GOOGLE) || TaskSync.ownId(this, TaskSync.MICROSOFT)
-                ? "Your own" : "Built in", v -> appIdDialog()), 10);
-        ui.add(col, ui.meta("Optional: use your own Google or Microsoft app ID instead of Margin's."), 0);
 
         // Sync notes to the user's own cloud.
         section(col, "sync", "Sync notes");
@@ -314,6 +316,7 @@ public class SettingsActivity extends Activity {
         String sync = Sync.notionOn(this) && Sync.folder(this) != null ? "Notion and a folder"
                 : Sync.notionOn(this) ? "Notion" : Sync.folder(this) != null ? "Folder: " + Sync.folderName(this) : "Off";
         String look = (p.getBoolean("ink", false) ? "Ink" : "Paper") + " · " + accentName();
+        Object[] tasksRow = {"tasks", "Tasks", R.drawable.ic_tasks, taskSub()};
         Object[][][] groups = {
                 {{"home", "Home screen", R.drawable.ic_home_cfg, "Day summary, handwriting, journal, schedule"},
                  {"look", "Look", R.drawable.ic_palette, look},
@@ -321,9 +324,9 @@ public class SettingsActivity extends Activity {
                  {"books", "Books", R.drawable.ic_nav_read, Library.hasFolders(this) ? "Your book folders" : "No folder yet"}},
                 {{"goals", "Daily goals", R.drawable.ic_target, "Read " + p.getInt("goalRead", 30) + " min · Write " + p.getInt("goalWrite", 15) + " min"},
                  {"focus", "Focus", R.drawable.ic_nav_focus, "Timer and Do Not Disturb"}},
-                {{"ai", "AI", R.drawable.ic_nav_ask, ai},
-                 {"tasks", "Tasks", R.drawable.ic_tasks, taskSub()},
-                 {"sync", "Sync notes", R.drawable.ic_cloud, sync}},
+                TaskSync.available(this)
+                        ? new Object[][]{{"ai", "AI", R.drawable.ic_nav_ask, ai}, tasksRow, {"sync", "Sync notes", R.drawable.ic_cloud, sync}}
+                        : new Object[][]{{"ai", "AI", R.drawable.ic_nav_ask, ai}, {"sync", "Sync notes", R.drawable.ic_cloud, sync}},
                 {{"backup", "Your data", R.drawable.ic_box, "Export, back up, restore"},
                  {"about", "About", R.drawable.ic_info, "Margin " + BuildConfig.VERSION_NAME}},
         };

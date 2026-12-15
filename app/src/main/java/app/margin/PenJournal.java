@@ -121,7 +121,7 @@ final class PenJournal {
         private String template = "lined";
         private int pageIndex;
         private String date = "";
-        private boolean erasing, penSeen;
+        private boolean erasing, penSeen = Ink.penPresent();
         private float downX, downY;
         private Listener listener;
 
@@ -288,7 +288,7 @@ final class PenJournal {
             if (isPen) penSeen = true;
             float u = unit();
             if (u <= 0) return false;
-            // With a pen around, fingers turn pages instead of writing.
+            // Only the pen writes. Fingers turn pages (swipe sideways); a palm does nothing.
             if (!isPen && penSeen) {
                 if (e.getActionMasked() == MotionEvent.ACTION_DOWN) { downX = e.getX(); downY = e.getY(); }
                 if (e.getActionMasked() == MotionEvent.ACTION_UP) {

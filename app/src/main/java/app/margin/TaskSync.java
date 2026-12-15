@@ -69,6 +69,11 @@ final class TaskSync {
         return GOOGLE.equals(p) ? BuildConfig.GOOGLE_CLIENT_ID : BuildConfig.MICROSOFT_CLIENT_ID;
     }
 
+    /** Task sync shows in Settings once this copy of Margin can sign in somewhere, or accounts exist. */
+    static boolean available(Context c) {
+        return !clientId(c, GOOGLE).isEmpty() || !clientId(c, MICROSOFT).isEmpty() || any(c);
+    }
+
     static boolean ownId(Context c, String p) { return !Store.prefs(c).getString("clientId_" + p, "").trim().isEmpty(); }
 
     // ---- accounts -----------------------------------------------------------
