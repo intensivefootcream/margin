@@ -22,8 +22,8 @@ Margin replaces the home screen with six quiet pages, drawn the way e-ink likes:
 
 ```mermaid
 flowchart LR
-    H[Home<br/>today's intention, books, tasks] --> R[Read<br/>your book folder]
-    H --> W[Write<br/>Boox Notes, typed notes, journal]
+    H[Home<br/>today's intention, covers, tasks, dock] --> R[Library<br/>your books as covers]
+    H --> W[Notes<br/>Boox Notes, typed notes, journal]
     H --> F[Focus<br/>one thing, one timer]
     H --> A[Ask<br/>AI with your own key]
     R -- opens in --> N[NeoReader or your reader]
@@ -32,7 +32,7 @@ flowchart LR
     A -- plans, tasks, summaries --> H
 ```
 
-It prefers Boox's own apps (NeoReader, Notes, Library, Dictionary) and falls back to whatever you use on other e-ink tablets.
+It prefers Boox's own apps (NeoReader, Notes, Library, Dictionary) and falls back to whatever you use on other e-ink tablets. On Boox, Notes and Library live inside the Boox home app, so Margin finds and opens those screens directly.
 
 ## What makes it different
 
@@ -49,19 +49,22 @@ It prefers Boox's own apps (NeoReader, Notes, Library, Dictionary) and falls bac
 
 ## Previews
 
-> These are previews drawn from the app's exact layout and text, not photos of a device. Real screenshots will replace them.
+> Screenshots from an Android tablet emulator with demo books and notes. On a Boox screen everything is greyscale or soft Kaleido colour.
 
-| Home | Read | Ask | Focus |
-|---|---|---|---|
-| <img src="docs/images/preview-home.jpg" width="220" alt="Home"> | <img src="docs/images/preview-read.jpg" width="220" alt="Read"> | <img src="docs/images/preview-ask.jpg" width="220" alt="Ask"> | <img src="docs/images/preview-focus.jpg" width="220" alt="Focus"> |
-| Today at a glance: intention, minutes read and written, books, tasks, shelf | Your library as a list you turn like pages | "Plan my day" turns your tasks into a schedule you can add back to Today | One thing, one big number |
+| Home | Library | Notes |
+|---|---|---|
+| <img src="docs/images/preview-home.jpg" width="240" alt="Home"> | <img src="docs/images/preview-library.jpg" width="240" alt="Library"> | <img src="docs/images/preview-notes.jpg" width="240" alt="Notes"> |
+| Today's intention, the book you're reading, tasks, and a quiet dock | Your books as covers, turned like pages | Handwrite in Boox Notes, or type a note or journal |
+| **Focus** | **Apps** | **Ask Margin** |
+| <img src="docs/images/preview-focus.jpg" width="240" alt="Focus"> | <img src="docs/images/preview-apps.jpg" width="240" alt="Apps"> | <img src="docs/images/preview-askmargin.jpg" width="240" alt="Ask Margin"> |
+| One thing, one timer, a week of focus | Every app, in calm greys | Select text in any app: explain, summarise or save it |
 
 ## Install
 
 1. On the tablet, open the [latest release](https://github.com/intensivefootcream/margin/releases/latest) and download **Margin.apk**.
 2. Open it. If Android asks, allow your browser or file manager to **install unknown apps**.
 3. Open **Margin** and tap **Make Margin your home screen** (then choose Margin and **Set as default**).
-4. In **Read**, tap **Choose your books folder** and pick the folder that holds your books (on Boox: **Books**).
+4. In **Library**, tap **Choose your books folder** and pick the folder that holds your books (on Boox: **Books**).
 
 If your tablet never offers the home-screen choice, connect it to a computer with USB debugging on and run:
 
@@ -85,13 +88,13 @@ To go back to the Boox launcher at any time: **Settings → Apps → Default app
 
 ## Usage
 
-- **Home:** tap the intention to write it. Tap a task to tick it, long-press to edit or delete. Tap the date to clean the screen (a quick black flash that clears ghosting). Long-press the date for settings.
-- **Read:** search, sort by Recent, A–Z or Newest files, and turn pages by swiping sideways, tapping **Next**, or with page keys. Books you open appear on Home under **Continue reading**.
-- **Write:** **Handwrite** opens Boox Notes. **Type a note** and **Journal** open Margin's own paper page. In a note, **✦ AI** can tidy, summarise, find tasks, ask you questions or suggest a next paragraph.
+- **Home:** tap the intention to write it. Tap a task to tick it, long-press to edit or delete. Tap the date to clean the screen (a quick black flash that clears ghosting). Long-press the date for settings. Long-press the dock at the bottom to change it.
+- **Library:** your books as covers. Search, sort by Recent, A–Z or New, and turn pages by swiping sideways, tapping **Next**, or with page keys. Books you open appear on Home under **Now reading**.
+- **Notes:** **Handwrite** opens Boox Notes. **Type a note** and **Journal** open Margin's own paper page. In a note, **✦ AI** can tidy, summarise, find tasks, ask you questions or suggest a next paragraph.
 - **Focus:** choose Reading, Writing or an app, choose minutes, **Start focus**. Margin opens that app; Home shows the minutes left; the app list asks before opening during a session.
 - **Ask:** **Plan my day**, **Tidy my notes**, **Reflect on today**, **Weekly review**, or ask anything. Answers can become tasks or notes.
 - **Ask Margin anywhere:** select text in NeoReader, a browser or any app, choose **Ask Margin** from the menu (or Share → Ask Margin): Explain or Define, Summarise, Translate, Questions, or **Save as highlight**.
-- **Apps:** a plain alphabetical list. Long-press an app to put it on the Home shelf, mark it as a reading or writing app, or hide it.
+- **Apps:** a calm grid of grey icons (colour is one switch away in Settings). Long-press an app to add it to the Home dock, mark it as a reading or writing app, or hide it.
 
 ### Setting up AI (optional)
 
@@ -117,6 +120,11 @@ Boox can freeze apps it thinks you don't use, and frozen apps are hidden from ot
 <details><summary>The tablet keeps going back to the Boox launcher</summary>
 
 Choose Margin again under the system's **Home app** setting, or use the `adb` command in [Install](#install). Some firmware updates reset the default home app.
+</details>
+
+<details><summary>Handwrite or Boox Library opens the wrong screen</summary>
+
+Boox keeps Notes and Library inside its own home app, and their screen names vary by firmware. Open **Settings → Your apps → Find Boox screens**, tap **Try it** on a few, then **Use for Handwrite** or **Use for Library** on the one that works.
 </details>
 
 <details><summary>A book opens in the wrong app, or asks every time</summary>
@@ -155,10 +163,12 @@ Without signing secrets the build is signed with the debug key. To sign with you
 
 | File | What it does |
 |---|---|
-| `MainActivity.java` | The launcher: Home, Read, Write, Focus, Ask and Apps pages and the tab bar |
+| `MainActivity.java` | The launcher: Home, Library, Notes, Focus, Ask and Apps pages and the tab bar |
 | `Ui.java` | Paper/ink palette, type scale and e-ink friendly views (no ripples, no animation) |
 | `Pager.java` | Lists that turn pages instead of scrolling |
-| `Apps.java` | Finds and opens apps; Boox app roles (reader, notes, library…), shelf, hidden apps |
+| `Apps.java` | Finds and opens apps; app roles (reader, notes, library…), Home dock, hidden apps |
+| `Boox.java` | Finds Boox Notes and Library inside the Boox home app |
+| `Covers.java`, `CoverView.java` | Book covers from EPUB, PDF and CBZ files, or a drawn paper cover |
 | `Library.java` | Lists books in the folders you picked and opens them in your reader |
 | `Store.java` | Notes, tasks, recent books and focus log as small JSON files on the device |
 | `Focus.java`, `FocusReceiver.java` | Focus sessions, Do Not Disturb, the end-of-session notice |
@@ -174,7 +184,7 @@ The app uses only the Android framework: no libraries.
 ## Compatibility
 
 - **Built for:** Boox Note Air6 C (Android 16) and other Boox tablets; works on any Android 10+ tablet or phone, e-ink or not.
-- **Tested:** compiled and built on GitHub Actions; the APK's signature and manifest were verified. **Not yet tried on a real device.** Previews are drawn from the layout, not photographed.
+- **Tested:** built on GitHub Actions and run on an Android 14 tablet emulator, with every page opened and 1,500 random taps and swipes, without a crash. Previews are screenshots from that emulator with demo data. **Not yet tried on a real Boox device.**
 - **Boox app package names** (NeoReader `com.onyx.kreader`, Notes and others) come from public reports; if Margin doesn't find one, choose it in **Settings → Your apps**.
 
 ## Licence
