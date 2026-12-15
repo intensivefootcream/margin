@@ -112,7 +112,7 @@ public class SettingsActivity extends Activity {
         boolean side = p.getBoolean("navSide", true);
         ui.add(col, valueRow("Page tabs", side ? "Left side" : "Bottom",
                 side ? "A slim bar on the left, so pages keep their full height." : "Along the bottom, like a phone.",
-                v -> { p.edit().putBoolean("navSide", !side).remove("hideNavBar").apply(); rebuild(); }), 14);
+                v -> { p.edit().putBoolean("navSide", !side).apply(); rebuild(); }), 14);
         ui.add(col, toggle("Hide Android's bar", "hideNavBar", Ui.hideNavDefault(this),
                 "The taskbar or Back, Home and Recents buttons along the bottom. Hidden: Margin gets the whole screen; "
                 + "swipe up from the bottom edge to show the bar for a moment."), 14);

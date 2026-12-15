@@ -140,9 +140,9 @@ final class Ui {
         }
     }
 
-    /** Android's button bar is tucked away by default only when Margin's tabs take the bottom. */
+    /** Android's bar (taskbar or buttons) is tucked away by default: Margin's tabs do its job. */
     static boolean hideNavDefault(Context c) {
-        return buttonNavigation(c) && !Store.prefs(c).getBoolean("navSide", true);
+        return true;
     }
 
     /** Android's top bar (time, battery, Wi-Fi) is hidden by default: Home shows them itself. */
@@ -179,7 +179,12 @@ final class Ui {
      * Android's button bar is tucked away (swipe up from the bottom edge to show it).
      */
     static void tuckNavigation(Activity a) {
-        boolean hide = Store.prefs(a).getBoolean("hideNavBar", hideNavDefault(a));
+        android.content.SharedPreferences sp = Store.prefs(a);
+        if (!sp.getBoolean("navReset183", false)) {
+            // 1.8.3: the bar is hidden for everyone once, whatever an older version chose.
+            sp.edit().remove("hideNavBar").putBoolean("navReset183", true).apply();
+        }
+        boolean hide = sp.getBoolean("hideNavBar", hideNavDefault(a));
         boolean top = hideTopBar(a);
         Window w = a.getWindow();
         if (android.os.Build.VERSION.SDK_INT >= 30) {

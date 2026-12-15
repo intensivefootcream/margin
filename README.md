@@ -109,7 +109,7 @@ To go back to the Boox launcher at any time: **Settings → Apps → Default app
   | Press and hold empty space | Nothing (choose one) |
 
   Locking and notifications need the **Margin gestures** helper: **Settings → Gestures → Margin gestures helper → On**. Without it, every other gesture still works.
-- **More room at the top:** Android's top bar is hidden on Margin's pages; Home shows the time, Wi-Fi and battery itself. Swipe down from the top edge to see the bar for a moment, or keep it in **Settings → Home screen → Hide Android's top bar**. Add **Your name** there (or in the tour) and Home greets you by it.
+- **More room at the top:** Android's top bar and taskbar are hidden on Margin's pages; Home shows the time, Wi-Fi and battery itself. Swipe down from the top edge to see the bar for a moment, or keep it in **Settings → Home screen → Hide Android's top bar**. Add **Your name** there (or in the tour) and Home greets you by it.
 - **Home:** **Intention**, **Schedule** (today's calendar), **Tasks**, **Continue reading** and **Progress**, one under the other. With a pen, the intention and new tasks open a writing pad and stay in your handwriting (switch to typing in the pad, or in Settings). Tap a task to tick it, long-press to edit or delete. Tap the date to clean the screen (a quick black flash that clears ghosting). The gear at the top opens Settings, grouped by topic. **Handwrite**, **Type**, **Journal** and **Focus** are one tap away.
 - **Library:** your books as covers. Search, sort by Recent, A–Z or New, and turn pages by swiping sideways, tapping **Next**, or with page keys. Books you open appear on Home under **Continue reading**.
 - **Tasks from Google Tasks and Microsoft To Do** (switched on in the next update): **Settings → Tasks → + Google Tasks** or **+ Microsoft To Do**, sign in, done. Add as many accounts as you like. Their tasks sit in the same list as Margin's own, with the list's name in small grey letters. Tick, edit or delete them on Home, and choose where new typed tasks go. Home shows tasks that are due today, overdue or undated.
@@ -180,7 +180,7 @@ Check the key has credit on the provider's site, then **Settings → AI → Choo
 
 <details><summary>Where are Back, Home and Recents?</summary>
 
-With the page tabs on the left (the default), Android's bar stays where it is. With the tabs at the bottom and button navigation, Margin tucks Android's bar away on its own pages: swipe up from the bottom edge to show it, or switch it with **Settings → Home screen → Hide Android's bar** (it hides the taskbar too).
+Margin tucks Android's bar (the taskbar, or Back, Home and Recents) away on its own pages. Swipe up from the bottom edge to show it for a moment, or keep it with **Settings → Home screen → Hide Android's bar → Off**.
 </details>
 
 <details><summary>Google says "Google hasn't verified this app"</summary>

@@ -86,7 +86,6 @@ sleep 2
 adb shell am start -n app.margin/.MainActivity --es tab home --es open settings --es section home
 shot settingshomehide
 adb shell input keyevent KEYCODE_BACK
-adb shell am start -n app.margin/.MainActivity --es tab home --ez hideNav false
 sleep 2
 
 echo "== gestures =="
