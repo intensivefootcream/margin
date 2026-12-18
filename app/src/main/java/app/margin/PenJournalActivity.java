@@ -186,7 +186,7 @@ public class PenJournalActivity extends Activity {
     }
 
     private void mark(android.view.View b, boolean on, int tint) {
-        b.setBackground(on ? ui.box(ui.fg, 1.5f, ui.soft, 22) : ui.box(ui.line, 1f, ui.bg, 22));
+        b.setBackground(on ? ui.box(ui.fg, 2.5f, ui.bg, 22) : ui.box(ui.line, 1f, ui.bg, 22));
         android.widget.ImageView i = (android.widget.ImageView) ((android.widget.FrameLayout) b).getChildAt(0);
         i.setImageTintList(android.content.res.ColorStateList.valueOf(tint));
     }

@@ -69,7 +69,7 @@ final class Ai {
         switch (p) {
             case CLAUDE: return "claude-opus-5-5";
             case OPENAI: return "gpt-6-luna";
-            case GEMINI: return "gemini-flash-lite-latest";
+            case GEMINI: return "gemini-flash-latest";
             case OPENROUTER: return "anthropic/claude-opus-5-5";
             default: return "llama3.2";
         }

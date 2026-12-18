@@ -82,6 +82,9 @@ final class Cal {
         Store.prefs(c).edit().putStringSet("calHidden", h).apply();
     }
 
+    /** Leave out calendars that other people shared with you. */
+    static boolean hideShared(Context c) { return Store.prefs(c).getBoolean("calHideShared", false); }
+
     static List<Event> today(Context c) {
         List<Event> out = new ArrayList<>();
         if (!allowed(c)) return out;
@@ -93,14 +96,17 @@ final class Cal {
         String[] cols = {CalendarContract.Instances.EVENT_ID, CalendarContract.Instances.BEGIN,
                 CalendarContract.Instances.END, CalendarContract.Instances.ALL_DAY,
                 CalendarContract.Instances.TITLE, CalendarContract.Instances.DISPLAY_COLOR,
-                CalendarContract.Instances.CALENDAR_ID};
+                CalendarContract.Instances.CALENDAR_ID, CalendarContract.Instances.CALENDAR_ACCESS_LEVEL};
         java.util.Set<String> skip = hidden(c);
+        boolean noShared = hideShared(c);
         try (Cursor cur = c.getContentResolver().query(b.build(), cols,
                 CalendarContract.Instances.VISIBLE + "=1", null,
                 CalendarContract.Instances.ALL_DAY + " DESC, " + CalendarContract.Instances.BEGIN + " ASC")) {
             if (cur == null) return out;
             while (cur.moveToNext()) {
                 if (skip.contains(String.valueOf(cur.getLong(6)))) continue;
+                // Shared with you (someone else's calendar you can only read or edit, not own).
+                if (noShared && !cur.isNull(7) && cur.getInt(7) < CalendarContract.Calendars.CAL_ACCESS_OWNER) continue;
                 Event e = new Event();
                 e.id = cur.getLong(0);
                 e.begin = cur.getLong(1);

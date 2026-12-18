@@ -102,7 +102,7 @@ public class AskActivity extends Activity {
     private void custom() {
         EditText e = ui.field("Your question about this text", true);
         LinearLayout f = ui.col();
-        f.setPadding(ui.dp(20), ui.dp(8), ui.dp(20), 0);
+        f.setPadding(ui.dp(20), ui.dp(8), ui.dp(20), ui.dp(18));
         f.addView(e);
         ui.dialog().setTitle("Ask").setView(f)
                 .setPositiveButton("Ask", (d, w) -> AiRun.ask(this, ui, e.getText().toString()

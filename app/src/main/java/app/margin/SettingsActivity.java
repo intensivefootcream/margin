@@ -127,6 +127,8 @@ public class SettingsActivity extends Activity {
                 }), 4);
             }
         }
+        ui.add(col, toggle("Hide calendars shared with me", "calHideShared", false,
+                "Leaves out calendars other people shared with you (a partner's, a team's). Your own stay."), 4);
         ui.add(col, valueRow("Where events come from", "Help",
                 "Calendars Android syncs: Google, Outlook, iCloud. Not Boox's own Calendar app.", v -> calendarHelp()), 4);
         ui.add(col, valueRow("Calendar app", Apps.roleLabel(this, Apps.CALENDAR), "Opens when you tap an event or + Event.",
@@ -184,7 +186,9 @@ public class SettingsActivity extends Activity {
         ui.add(col, toggle("Find missing covers online", "coversOnline", false,
                 "Looks up books without a cover by title on Open Library (a free library by the Internet Archive). "
                 + "Only titles are sent, never your files. Without it: those books keep a paper cover."), 10);
-        ui.add(col, ui.button("Refresh all covers", v -> refreshCovers()), 8);
+        TextView rc = ui.button("Refresh all covers", null);
+        rc.setOnClickListener(v -> refreshCovers(rc));
+        ui.add(col, rc, 8);
 
         ui.add(col, caption("Apps"), 22);
         for (String role : new String[]{Apps.READER, Apps.LIBRARY, Apps.DICT, Apps.BROWSER}) {
@@ -332,13 +336,15 @@ public class SettingsActivity extends Activity {
             if (TaskSync.any(this)) {
                 ui.add(col, valueRow("New tasks go to", TaskSync.targetName(this), v -> pickTaskTarget()), 12);
                 ui.add(col, helpText("Typed tasks go there. Handwritten ones stay in Margin."), 0);
-                ui.add(col, ui.button("Sync now", v -> {
-                    Toast.makeText(this, "Syncing…", Toast.LENGTH_SHORT).show();
+                TextView sn = ui.button("Sync now", null);
+                sn.setOnClickListener(v -> {
+                    say(sn, "Syncing…", true);
                     TaskSync.refresh(this, true, err -> runOnUiThread(() -> {
-                        Toast.makeText(this, err == null ? "Tasks are up to date" : err, Toast.LENGTH_LONG).show();
-                        rebuild();
+                        if (isFinishing()) return;
+                        say(sn, err == null ? "Tasks are up to date ✓" : "Didn't sync · " + brief(err), false);
                     }));
-                }), 14);
+                });
+                ui.add(col, sn, 14);
             }
             ui.add(col, valueRow("Sign-in app IDs", TaskSync.ownId(this, TaskSync.GOOGLE) || TaskSync.ownId(this, TaskSync.MICROSOFT)
                     ? "Your own" : "Built in", v -> appIdDialog()), 10);
@@ -368,13 +374,15 @@ public class SettingsActivity extends Activity {
                 .setMessage("Google doesn't let apps sync with personal Keep accounts. In a note, tap More → Send to Keep or another app.")
                 .setPositiveButton("OK", null).show()), 8);
         if (Sync.any(this)) {
-            ui.add(col, ui.button("Copy all notes now", v -> {
-                Toast.makeText(this, "Copying…", Toast.LENGTH_SHORT).show();
+            TextView cn = ui.button("Copy all notes now", null);
+            cn.setOnClickListener(v -> {
+                say(cn, "Copying…", true);
                 new Thread(() -> {
                     String msg = Sync.all(this);
-                    runOnUiThread(() -> ui.dialog().setMessage(msg).setPositiveButton("OK", null).show());
+                    runOnUiThread(() -> { if (!isFinishing()) say(cn, brief(msg) + " ✓", false); });
                 }).start();
-            }), 12);
+            });
+            ui.add(col, cn, 12);
         }
 
         // Backup.
@@ -405,8 +413,9 @@ public class SettingsActivity extends Activity {
                 : "You have Margin " + BuildConfig.VERSION_NAME + "." + (checked > 0
                 ? " Up to date when checked " + (System.currentTimeMillis() - checked < 60_000 ? "just now"
                 : android.text.format.DateUtils.getRelativeTimeSpanString(checked).toString().toLowerCase(java.util.Locale.ROOT)) + "." : "")), 6);
-        ui.add(col, ready.isEmpty() ? ui.button("Check for updates", v -> checkUpdates(true))
-                : ui.solid("Update to " + ready, v -> checkUpdates(true)), 8);
+        TextView ub = ready.isEmpty() ? ui.button("Check for updates", null) : ui.solid("Update to " + ready + "  ›", null);
+        ub.setOnClickListener(v -> checkUpdates(ub, !ready.isEmpty()));
+        ui.add(col, ub, 8);
         String um = Updater.mode(this);
         ui.add(col, valueRow("Automatic updates", Updater.AUTO.equals(um) ? "Install by itself" : Updater.TELL.equals(um) ? "Tell me" : "Off",
                 "Margin asks its GitHub page for a newer version twice a day. Off: nothing is checked; tap Check for updates now and then.",
@@ -595,11 +604,9 @@ public class SettingsActivity extends Activity {
         String model = Ai.model(this, pv);
         ui.add(col, valueRow("Model", model + "  ▾", v -> pickModel(pv)), 10);
         LinearLayout tr = ui.row();
-        tr.addView(ui.button("Test " + Ai.name(pv), v -> {
-            if (!pv.equals(Ai.provider(this))) p.edit().putString("aiProvider", pv).apply();
-            AiRun.ask(this, ui, "Reply with one short friendly sentence confirming you're connected.",
-                    a -> AiRun.show(this, ui, "Connected", a, "OK", () -> {}, null, null));
-        }), Ui.weight(1));
+        TextView test = ui.button("Test " + Ai.name(pv), null);
+        test.setOnClickListener(v -> testAi(test, pv));
+        tr.addView(test, Ui.weight(1));
         ui.add(col, tr, 8);
         ui.add(col, helpText("Your key is encrypted with this tablet's hardware keystore and is never included "
                 + "in backups. What you ask, and the notes or tasks an action names, are sent to "
@@ -646,7 +653,7 @@ public class SettingsActivity extends Activity {
             TextView good = ui.meta(r[3]);
             good.setLineSpacing(0, 1.15f);
             row.addView(good, Ui.weight(2.2f));
-            ui.press(row, on ? new android.graphics.drawable.ColorDrawable(ui.soft) : null);
+            ui.press(row, null);
             row.setOnClickListener(v -> {
                 aiProvider = r[0];
                 p.edit().putString("aiProvider", aiProvider).apply();
@@ -662,8 +669,8 @@ public class SettingsActivity extends Activity {
         switch (pv) {
             case Ai.CLAUDE: return new String[][]{{"claude-opus-5-5", "best for reading and writing"},
                     {"claude-sonnet-5-5", "faster, costs less"}, {"claude-haiku-5-5", "quickest, cheapest"}};
-            case Ai.GEMINI: return new String[][]{{"gemini-flash-lite-latest", "free, quick"},
-                    {"gemini-flash-latest", "free, smarter"}, {"gemini-pro-latest", "best, smaller free allowance"}};
+            case Ai.GEMINI: return new String[][]{{"gemini-flash-latest", "free, smart (default)"},
+                    {"gemini-flash-lite-latest", "free, quickest"}, {"gemini-pro-latest", "best, smaller free allowance"}};
             default: return new String[][]{{Ai.defaultModel(pv), "Margin's default"}};
         }
     }
@@ -696,7 +703,7 @@ public class SettingsActivity extends Activity {
         e.setTypeface(ui.sans);
         e.setText(Ai.model(this, pv));
         LinearLayout f = ui.col();
-        f.setPadding(ui.dp(20), ui.dp(8), ui.dp(20), 0);
+        f.setPadding(ui.dp(20), ui.dp(8), ui.dp(20), ui.dp(18));
         f.addView(e);
         ui.dialog().setTitle("Model name").setView(f)
                 .setPositiveButton("Save", (d, w) -> {
@@ -741,9 +748,9 @@ public class SettingsActivity extends Activity {
 
     /** Three small pages side by side, each drawn in its own theme. Tap one to use it. */
     private View themes() {
-        String[][] ts = {{"paper", "Paper", "Black ink on white, one red accent. The default."},
-                {"clay", "Clay", "White paper, deep coral, Inter and a book serif. From the Claude design guide."},
-                {"mono", "Monochrome", "Pure black and white, bolder lines. Sharpest on black-and-white e-ink."}};
+        String[][] ts = {{"paper", "Paper", "Black ink on white, one red accent. The default.", "Noto Serif · Roboto"},
+                {"clay", "Clay", "White paper, warm lines, deep coral.", "Source Serif 4 · Inter"},
+                {"mono", "Monochrome", "Pure black and white, bolder lines. Sharpest on black-and-white e-ink.", "Noto Serif · Roboto Medium"}};
         LinearLayout r = ui.row();
         r.setGravity(Gravity.TOP);
         String cur = ui.theme;
@@ -781,6 +788,8 @@ public class SettingsActivity extends Activity {
             TextView about = ui.meta(ts[i][2]);
             about.setLineSpacing(0, 1.1f);
             c.addView(about, ui.margins(Ui.fill(), 2, 3, 0, 0));
+            TextView fonts = t.text("Fonts: " + ts[i][3], 12.5f, t.sans, ui.muted);
+            c.addView(fonts, ui.margins(Ui.fill(), 2, 6, 0, 0));
             c.setClickable(true);
             c.setOnClickListener(v -> {
                 p.edit().putString("theme", key).apply();
@@ -861,7 +870,7 @@ public class SettingsActivity extends Activity {
 
     private void appIdDialog() {
         LinearLayout box = ui.col();
-        box.setPadding(ui.dp(20), ui.dp(8), ui.dp(20), 0);
+        box.setPadding(ui.dp(20), ui.dp(8), ui.dp(20), ui.dp(18));
         box.addView(ui.meta("Margin signs in with app IDs registered by its developer. If you'd rather use your own, "
                 + "paste it here. Leave empty to use Margin's.\n\nGoogle: an Android OAuth client for app.margin, with custom URI scheme on. "
                 + "Microsoft: a public client app with the redirect app.margin://auth."));
@@ -902,68 +911,91 @@ public class SettingsActivity extends Activity {
         }).setNegativeButton("Cancel", null).show();
     }
 
-    /** Asks GitHub for the newest Margin; when there is one, shows what's new and offers to update. */
-    private void checkUpdates(boolean manual) {
-        if (manual) Toast.makeText(this, "Checking…", Toast.LENGTH_SHORT).show();
+    /** Says what a button is doing inside the button itself, instead of a pop-up. */
+    private static void say(TextView b, String s, boolean busy) {
+        b.setText(s);
+        b.setEnabled(!busy);
+        b.setClickable(!busy);
+        b.setAlpha(busy ? 0.6f : 1f);
+    }
+
+    /** First sentence of a message, short enough to sit inside a button. */
+    private static String brief(String s) {
+        if (s == null || s.trim().isEmpty()) return "something went wrong";
+        String t = s.trim().replace('\n', ' ');
+        int dot = t.indexOf(". ");
+        if (dot > 0 && dot < 90) t = t.substring(0, dot);
+        if (t.endsWith(".")) t = t.substring(0, t.length() - 1);
+        return t.length() > 90 ? t.substring(0, 88) + "…" : t;
+    }
+
+    /** One tiny request to the chosen AI; the answer (or why not) shows in the Test button. */
+    private void testAi(TextView b, String pv) {
+        if (!pv.equals(Ai.provider(this))) p.edit().putString("aiProvider", pv).apply();
+        if (!Ai.ready(this)) { say(b, "Save your key first, then test", false); return; }
+        say(b, "Testing " + Ai.name(pv) + "…", true);
+        final String system = Ai.SYSTEM;
+        List<String[]> m = new java.util.ArrayList<>();
+        m.add(new String[]{"user", "Reply with the single word: connected"});
+        new Thread(() -> {
+            String err = null;
+            try {
+                if (Ai.clean(Ai.complete(this, system, m)).isEmpty()) err = "the model sent an empty answer";
+            } catch (Ai.AiException e) { err = e.getMessage(); }
+            catch (Throwable e) { err = "no answer"; }
+            final String fe = err;
+            runOnUiThread(() -> {
+                if (isFinishing()) return;
+                say(b, fe == null ? "Connected ✓  " + Ai.model(this, pv) : "Didn't connect · " + brief(fe), false);
+            });
+        }, "margin-test").start();
+    }
+
+    /** Asks GitHub for the newest Margin. The button itself says what it found; a second tap updates. */
+    private void checkUpdates(TextView b, boolean thenInstall) {
+        if (b.getTag() instanceof Updater.Release) { updateNow(b, (Updater.Release) b.getTag()); return; }
+        say(b, "Checking…", true);
         Updater.check(this, (r, err) -> {
             if (isFinishing()) return;
-            if (err != null) {
-                ui.dialog().setTitle("Couldn't check").setMessage(err).setPositiveButton("OK", null).show();
-                return;
-            }
-            rebuild();
+            if (err != null) { say(b, "Couldn't check · " + brief(err) + " · Try again", false); return; }
             if (!Updater.newer(r.version, BuildConfig.VERSION_NAME) || r.apk.isEmpty()) {
-                Toast.makeText(this, "Margin " + BuildConfig.VERSION_NAME + " is the newest", Toast.LENGTH_SHORT).show();
+                say(b, "Up to date ✓  Margin " + BuildConfig.VERSION_NAME, false);
                 return;
             }
-            String notes = Updater.plainNotes(r.notes);
-            ui.dialog().setTitle("Margin " + r.version + " is ready")
-                    .setMessage((notes.isEmpty() ? "" : notes + "\n\n") + "Your notes, tasks and settings stay as they are.")
-                    .setPositiveButton("Update now", (d, w) -> updateNow(r))
-                    .setNegativeButton("Later", null).show();
+            b.setTag(r);
+            if (thenInstall) { updateNow(b, r); return; }
+            say(b, "Update to " + r.version + "  ›", false);
         });
     }
 
-    private void updateNow(Updater.Release r) {
+    private void updateNow(TextView b, Updater.Release r) {
         if (!getPackageManager().canRequestPackageInstalls()) {
-            ui.dialog().setTitle("One permission first")
-                    .setMessage("Android asks once before Margin may install its own updates. Switch on Allow from this source, come back, and tap Update again.")
-                    .setPositiveButton("Allow", (d, w) -> allowInstalls())
-                    .setNegativeButton("Cancel", null).show();
+            // Android asks once; the button says so and takes you there.
+            say(b, "Allow installs first  ›", false);
+            b.setOnClickListener(v -> {
+                allowInstalls();
+                say(b, "Update to " + r.version + "  ›", false);
+                b.setOnClickListener(w -> updateNow(b, r));
+            });
             return;
         }
-        android.app.AlertDialog wait = ui.dialog().setTitle("Updating Margin").setMessage("Starting…").setCancelable(false).show();
+        say(b, "Starting…", true);
         Updater.interactive = true;
         new Thread(() -> Updater.install(this, r, (msg, failed) -> runOnUiThread(() -> {
             if (isFinishing()) return;
-            if (failed) {
-                wait.dismiss();
-                ui.dialog().setTitle("The update didn't finish").setMessage(msg)
-                        .setPositiveButton("OK", null)
-                        .setNeutralButton("Get it from GitHub", (d, w) -> {
-                            try { startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(Updater.PAGE))); } catch (Exception ignored) {}
-                        }).show();
-            } else {
-                wait.setMessage(msg + (msg.startsWith("Installing") ? "\n\nMargin closes and opens again by itself." : ""));
-            }
+            if (failed) say(b, "Didn't finish · " + brief(msg) + " · Try again", false);
+            else say(b, msg.startsWith("Installing") ? "Installing… Margin reopens by itself" : msg, true);
         })), "margin-update").start();
     }
 
-    /** Reads every cover again and says how many it found, so you can see it worked. */
-    private void refreshCovers() {
+    /** Reads every cover again; the button counts them as it goes and says how many it found. */
+    private void refreshCovers(TextView b) {
         List<org.json.JSONObject> books = Library.cached(this);
-        if (books.isEmpty()) {
-            Toast.makeText(this, "No books yet. Add a book folder first.", Toast.LENGTH_LONG).show();
-            return;
-        }
-        Toast.makeText(this, "Reading " + books.size() + " covers…", Toast.LENGTH_SHORT).show();
+        if (books.isEmpty()) { say(b, "No books yet · add a folder first", false); return; }
+        say(b, "Reading " + books.size() + " covers…", true);
         Covers.refresh(this, books, (found, total) -> {
             if (isFinishing()) return;
-            ui.dialog().setTitle("Covers refreshed")
-                    .setMessage(found + " of " + total + " books have a cover."
-                            + (found < total && !Covers.online(this)
-                            ? "\n\nThe rest have none inside the file. Switch on Find missing covers online to look them up." : ""))
-                    .setPositiveButton("OK", null).show();
+            say(b, found + " of " + total + " books have a cover ✓", false);
         });
     }
 

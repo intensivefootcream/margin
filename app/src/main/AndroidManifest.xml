@@ -93,7 +93,6 @@
         <activity
             android:name=".PenJournalActivity"
             android:exported="false"
-            android:hardwareAccelerated="false"
             android:resizeableActivity="true"
             android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize" />
         <activity

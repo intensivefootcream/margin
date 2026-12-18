@@ -375,8 +375,7 @@ final class Ink {
         }
 
         private void dirty(float l, float t, float r, float b) {
-            int pad = ui.dp(8);
-            invalidate((int) l - pad, (int) t - pad, (int) r + pad, (int) b + pad);
+            invalidate(); // Boox shows live ink only for full-view redraws
         }
 
         private void dirty(float[] s) {

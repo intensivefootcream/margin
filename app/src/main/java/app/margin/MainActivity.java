@@ -299,7 +299,7 @@ public class MainActivity extends Activity {
             LinearLayout root = ui.row();
             root.setGravity(Gravity.TOP);
             root.setFitsSystemWindows(true);
-            root.addView(rail(), new LinearLayout.LayoutParams(ui.dp(84), ViewGroup.LayoutParams.MATCH_PARENT));
+            root.addView(rail(), new LinearLayout.LayoutParams(ui.dp(70), ViewGroup.LayoutParams.MATCH_PARENT));
             View edge = new View(this);
             edge.setBackgroundColor(ui.clay ? ui.line : ui.fg);
             root.addView(edge, new LinearLayout.LayoutParams(Math.max(1, ui.dp(ui.mono ? 1.5f : 1)), ViewGroup.LayoutParams.MATCH_PARENT));
@@ -335,7 +335,7 @@ public class MainActivity extends Activity {
             // Android's top bar is hidden, so the time, Wi-Fi and battery live here on every other page.
             railTime = ui.text("", 15, ui.serif, ui.fg);
             railTime.setGravity(Gravity.CENTER);
-            railStat = ui.text("", 10.5f, ui.sans, ui.muted);
+            railStat = ui.text("", 11.5f, ui.sans, ui.muted);
             railStat.setGravity(Gravity.CENTER);
             railStat.setLineSpacing(0, 1.15f);
             bar.addView(railTime, Ui.fill());
@@ -350,15 +350,16 @@ public class MainActivity extends Activity {
         cell.setGravity(Gravity.CENTER_VERTICAL);
         View mark = new View(this);
         mark.setBackground(on ? ui.box(0, 0, ui.accent, 2) : null);
-        cell.addView(mark, new LinearLayout.LayoutParams(ui.dp(3.5f), ui.dp(34)));
+        cell.addView(mark, new LinearLayout.LayoutParams(ui.dp(3), ui.dp(34)));
         LinearLayout c = ui.col();
         c.setGravity(Gravity.CENTER);
         c.addView(ui.icon(icon, 24, on ? ui.fg : ui.muted));
-        TextView t = ui.text(name, 11.5f, on ? ui.sansBold : ui.sans, on ? ui.fg : ui.muted);
+        // Labels as large as the slim bar allows, so they read easily on e-ink.
+        TextView t = ui.text(name, 13.5f, on ? ui.sansBold : ui.sans, on ? ui.fg : ui.muted);
         t.setGravity(Gravity.CENTER);
         t.setSingleLine(true);
         c.addView(t, ui.margins(Ui.wrap(), 0, 4, 0, 0));
-        cell.addView(c, ui.margins(Ui.weight(1), 0, 0, 3.5f, 0));
+        cell.addView(c, ui.margins(Ui.weight(1), 0, 0, 3, 0));
         cell.setMinimumHeight(ui.dp(76));
         cell.setPadding(0, ui.dp(6), 0, ui.dp(6));
         cell.setContentDescription(name);
@@ -473,6 +474,10 @@ public class MainActivity extends Activity {
         gear.setContentDescription("Margin settings");
         ui.press(gear, null);
         gear.setOnClickListener(v -> SettingsActivity.open(this, null));
+        // Wi-Fi and battery on the greeting line, so the head of the page stays short.
+        battery = ui.meta("");
+        battery.setGravity(Gravity.END);
+        greet.addView(battery, Ui.wrap());
         if (!sideNav()) greet.addView(gear, ui.margins(new LinearLayout.LayoutParams(ui.dp(44), ui.dp(36)), 0, 0, -10, 0));
         greet.setPadding(0, ui.dp(20), 0, 0);
         col.addView(greet, Ui.fill());
@@ -484,10 +489,7 @@ public class MainActivity extends Activity {
         right.setGravity(Gravity.END);
         clock = ui.text("", 28, ui.serif, ui.fg);
         clock.setGravity(Gravity.END);
-        battery = ui.meta("");
-        battery.setGravity(Gravity.END);
         right.addView(clock, Ui.wrap());
-        right.addView(battery, Ui.wrap());
         head.addView(right, Ui.wrap());
         col.addView(head, Ui.fill());
         col.addView(ui.rule(2));
@@ -532,11 +534,19 @@ public class MainActivity extends Activity {
         if (!isHome()) ui.add(col, ui.link("Make Margin your home screen", v -> askForHome()), 8);
 
         // One line for the day, typed or in your own hand.
-        ui.add(col, ui.label("Intention"), 26);
+        String skipKey = "intentionSkip_" + Store.dayKey(now);
+        boolean skipped = Store.prefs(this).getBoolean(skipKey, false);
         String key = "intention_" + Store.dayKey(now);
+        if (!skipped) ui.add(col, section("Intention", Store.prefs(this).getString(key, "").isEmpty()
+                && !Ink.has(Store.prefs(this).getString("intentionInk_" + Store.dayKey(now), "")) ? "Skip today" : null, v -> {
+            Store.prefs(this).edit().putBoolean(skipKey, true).apply();
+            render();
+        }), 26);
         String intent = Store.prefs(this).getString(key, "");
         String intentInk = Store.prefs(this).getString("intentionInk_" + Store.dayKey(now), "");
-        if (Ink.has(intentInk)) {
+        if (skipped) {
+            // Skipped for today: nothing here until tomorrow.
+        } else if (Ink.has(intentInk)) {
             Ink.Show is = new Ink.Show(this, ui);
             is.set(intentInk, ui.fg, false);
             ui.press(is);
@@ -571,7 +581,9 @@ public class MainActivity extends Activity {
         int events = 0;
         if (Cal.shown(this)) {
             ui.flex(col, 40);
-            ui.add(col, section("Schedule", Cal.allowed(this) ? "+ Event" : null, v -> Cal.add(this)), 28);
+            String memo = Apps.memoPkg(this);
+            ui.add(col, section("Schedule", memo != null ? "Memo" : null, v -> Apps.openPkg(this, memo),
+                    Cal.allowed(this) ? "+ Event" : null, v -> Cal.add(this)), 28);
             if (!Cal.allowed(this)) {
                 LinearLayout ask = ui.row();
                 ask.setGravity(Gravity.CENTER_VERTICAL);
@@ -670,22 +682,10 @@ public class MainActivity extends Activity {
         // Progress: minutes read, written and focused.
         if (homeFit < 3) {
             ui.flex(col, 40);
-            ui.add(col, ui.label("Progress"), 28);
+            ui.add(col, section("Progress", null, null), 28);
             ui.add(col, today(), 12);
         }
 
-        // Four ways to begin: handwrite, type, journal, focus. The first thing to go on a small screen.
-        if (homeFit >= 2) {
-            fitHome(sv);
-            return outer;
-        }
-        ui.flex(col, 56);
-        LinearLayout acts = ui.row();
-        acts.addView(action(R.drawable.ic_nav_write, "Notebook", v -> openRole(Apps.NOTES)), ui.margins(Ui.weight(1), 0, 0, 6, 0));
-        acts.addView(action(R.drawable.ic_type, "Type", v -> NoteActivity.newNote(this, "note")), ui.margins(Ui.weight(1), 6, 0, 6, 0));
-        acts.addView(action(R.drawable.ic_journal, "Journal", v -> NoteActivity.journal(this)), ui.margins(Ui.weight(1), 6, 0, 6, 0));
-        acts.addView(action(R.drawable.ic_nav_focus, "Focus", v -> go(FOCUS)), ui.margins(Ui.weight(1), 6, 0, 0, 0));
-        ui.add(col, acts, 30);
         fitHome(sv);
         return outer;
     }
@@ -713,9 +713,19 @@ public class MainActivity extends Activity {
 
     /** A section heading with an optional link on the right. */
     private View section(String label, String link, View.OnClickListener l) {
+        return section(label, null, null, link, l);
+    }
+
+    /** A section title, a thin faint line running on from it, then up to two small buttons. */
+    private View section(String label, String link1, View.OnClickListener l1, String link, View.OnClickListener l) {
         LinearLayout r = ui.row();
         r.setGravity(Gravity.CENTER_VERTICAL);
-        r.addView(ui.label(label), Ui.weight(1));
+        r.addView(ui.label(label), Ui.wrap());
+        View line = new View(this);
+        line.setBackgroundColor(ui.line);
+        line.setAlpha(0.6f);
+        r.addView(line, ui.margins(new LinearLayout.LayoutParams(0, Math.max(1, ui.dp(1)), 1f), 12, 0, 12, 0));
+        if (link1 != null) r.addView(ui.link(link1, l1), ui.margins(Ui.wrap(), 0, 0, link != null ? 8 : 0, 0));
         if (link != null) r.addView(ui.link(link, l), Ui.wrap());
         return r;
     }
@@ -733,8 +743,10 @@ public class MainActivity extends Activity {
         r.setGravity(Gravity.CENTER_VERTICAL);
         r.setMinimumHeight(ui.dp(40));
         String when = e.allDay ? "All day" : DateFormat.getTimeFormat(this).format(new Date(e.begin));
-        TextView time = ui.text(when, 15, nowOn ? ui.sansBold : ui.sans, past ? ui.muted : ui.fg);
-        r.addView(time, new LinearLayout.LayoutParams(ui.dp(84), ViewGroup.LayoutParams.WRAP_CONTENT));
+        LinearLayout tc = ui.col();
+        tc.addView(ui.text(when, 15, nowOn ? ui.sansBold : ui.sans, past ? ui.muted : ui.fg));
+        if (!e.allDay && e.end > e.begin) tc.addView(ui.text(duration(e.end - e.begin), 12.5f, ui.sans, ui.muted));
+        r.addView(tc, new LinearLayout.LayoutParams(ui.dp(84), ViewGroup.LayoutParams.WRAP_CONTENT));
         View mark = new View(this);
         mark.setBackground(ui.box(0, 0, past ? ui.muted : nowOn ? ui.accent : ui.fg, 2));
         r.addView(mark, ui.margins(new LinearLayout.LayoutParams(ui.dp(3), ui.dp(22)), 0, 0, 14, 0));
@@ -746,6 +758,13 @@ public class MainActivity extends Activity {
         ui.press(r);
         r.setOnClickListener(v -> Cal.open(this, e));
         return r;
+    }
+
+    /** "45 min", "1 h", "1 h 30". */
+    private static String duration(long ms) {
+        long m = Math.round(ms / 60_000.0);
+        if (m < 60) return m + " min";
+        return (m / 60) + " h" + (m % 60 == 0 ? "" : " " + (m % 60));
     }
 
     private void hideCalendar() {
@@ -929,7 +948,8 @@ public class MainActivity extends Activity {
 
     private void handDialog(String title, String hint, String text, String ink, Entry done) {
         LinearLayout box = ui.col();
-        box.setPadding(ui.dp(20), ui.dp(4), ui.dp(20), 0);
+        // Room above the dialog's buttons, so the pen row never crowds them.
+        box.setPadding(ui.dp(20), ui.dp(4), ui.dp(20), ui.dp(18));
         Ink.Pad pad = new Ink.Pad(this, ui, ink);
         box.addView(pad, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ui.dp(76)));
         box.addView(ui.meta(hint), ui.margins(Ui.fill(), 0, 6, 0, 0));
@@ -953,7 +973,7 @@ public class MainActivity extends Activity {
                     sync[0].run();
                 }), ui.margins(new LinearLayout.LayoutParams(ui.dp(36), ui.dp(36)), 0, 0, 2, 0));
             }
-            eraser.setBackground(pad.erasing() ? ui.box(ui.fg, 1.5f, ui.soft, 22) : ui.box(ui.line, 1f, ui.bg, 22));
+            eraser.setBackground(pad.erasing() ? ui.box(ui.fg, 2.5f, ui.bg, 22) : ui.box(ui.line, 1f, ui.bg, 22));
             undo.setAlpha(pad.canUndo() ? 1f : 0.35f);
         };
         eraser.setOnClickListener(v -> { pad.setErasing(!pad.erasing()); sync[0].run(); });
@@ -990,7 +1010,7 @@ public class MainActivity extends Activity {
         e.setText(text);
         e.setSelection(e.getText().length());
         FrameLayout f = new FrameLayout(this);
-        f.setPadding(ui.dp(20), ui.dp(8), ui.dp(20), 0);
+        f.setPadding(ui.dp(20), ui.dp(8), ui.dp(20), ui.dp(18));
         f.addView(e);
         AlertDialog d = ui.dialog().setTitle(title).setView(f)
                 .setPositiveButton("Save", (x, w) -> done.got(e.getText().toString().trim(), ""))
@@ -1084,7 +1104,7 @@ public class MainActivity extends Activity {
 
     void textDialog(String title, EditText e, Text done) {
         FrameLayout f = new FrameLayout(this);
-        f.setPadding(ui.dp(20), ui.dp(8), ui.dp(20), 0);
+        f.setPadding(ui.dp(20), ui.dp(8), ui.dp(20), ui.dp(18));
         f.addView(e);
         AlertDialog d = ui.dialog().setTitle(title).setView(f)
                 .setPositiveButton("Save", (x, w) -> done.got(e.getText().toString()))
@@ -1191,10 +1211,11 @@ public class MainActivity extends Activity {
         if (reader != null) sorts.addView(ui.link(Apps.label(this, reader), v -> Apps.openRole(this, Apps.READER)), Ui.wrap());
         ui.add(col, sorts, 12);
 
-        final int cols = Math.max(3, Math.min(5, columnDp() / 160));
+        // Twelve books a page: 4 × 3 standing up, 6 × 2 on a wide screen.
+        boolean wide = getResources().getConfiguration().screenWidthDp > getResources().getConfiguration().screenHeightDp;
+        final int cols = wide ? 6 : 4;
         Pager<List<JSONObject>> p = new Pager<>(this, ui, 0);
-        int coverW = (columnDp() - (cols - 1) * 18) / cols;
-        p.setRowHeight(ui.dp(coverW * 7f / 5f + 58));
+        p.setFixedRows(12 / cols);
         pager = p;
         p.setEmpty(scanning ? "Looking for books…" : "No books found in your folders yet.");
         col.addView(p, ui.margins(new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f), 0, 16, 0, 0));
@@ -1230,7 +1251,8 @@ public class MainActivity extends Activity {
                 JSONObject b = books.get(i);
                 CoverView cv = new CoverView(this, ui);
                 cv.set(b.optString("uri"), b.optString("title"), b.optString("ext"));
-                cell.addView(cv, Ui.fill());
+                // The cover takes the room the row has left after the title.
+                cell.addView(cv, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
                 TextView t = ui.text(b.optString("title"), 14, ui.serif, ui.fg);
                 t.setMaxLines(2);
                 t.setEllipsize(TextUtils.TruncateAt.END);
@@ -1246,7 +1268,8 @@ public class MainActivity extends Activity {
                     return true;
                 });
             }
-            r.addView(cell, ui.margins(Ui.weight(1), i == 0 ? 0 : 9, 0, i == cols - 1 ? 0 : 9, 0));
+            r.addView(cell, ui.margins(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f),
+                    i == 0 ? 0 : 9, 0, i == cols - 1 ? 0 : 9, 12));
         }
         return r;
     }
@@ -1483,7 +1506,7 @@ public class MainActivity extends Activity {
             LinearLayout c = ui.col();
             c.setGravity(Gravity.CENTER);
             c.setPadding(ui.dp(8), ui.dp(18), ui.dp(8), ui.dp(16));
-            c.setBackground(on ? ui.box(ui.clay ? ui.accent : ui.fg, 2f, ui.soft, 12) : ui.box(ui.line, 1f, ui.card, 12));
+            c.setBackground(on ? ui.box(ui.clay ? ui.accent : ui.fg, 2.5f, ui.bg, 12) : ui.box(ui.line, 1f, ui.card, 12));
             c.addView(ui.icon((Integer) ks[i][2], 30, on ? ui.fg : ui.muted));
             TextView l = ui.text((String) ks[i][1], 16, on ? ui.sansBold : ui.sans, on ? ui.fg : ui.muted);
             l.setSingleLine(true);

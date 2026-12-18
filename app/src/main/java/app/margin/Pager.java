@@ -26,7 +26,7 @@ final class Pager<T> extends LinearLayout {
     private final TextView prev, next, info;
     private List<T> items = new ArrayList<>();
     private Binder<T> binder;
-    private int page = 0, perPage = 0;
+    private int page = 0, perPage = 0, fixedRows = 0;
     private CharSequence empty = "Nothing here yet.";
     private float downX, downY;
 
@@ -39,7 +39,13 @@ final class Pager<T> extends LinearLayout {
             @Override
             protected void onSizeChanged(int w, int h, int ow, int oh) {
                 super.onSizeChanged(w, h, ow, oh);
-                int n = Math.max(1, h / rowHeight);
+                int n;
+                if (fixedRows > 0) {
+                    // A set number of rows that share the height (a grid of 12 books).
+                    n = fixedRows;
+                    rowHeight = Math.max(1, h / fixedRows);
+                    post(Pager.this::render);
+                } else n = Math.max(1, h / rowHeight);
                 if (n != perPage) {
                     perPage = n;
                     post(Pager.this::render);
@@ -70,6 +76,13 @@ final class Pager<T> extends LinearLayout {
     }
 
     void setEmpty(CharSequence s) { empty = s; }
+
+    /** Always this many rows a page, sharing the height. */
+    void setFixedRows(int n) {
+        fixedRows = n;
+        perPage = 0;
+        requestLayout();
+    }
 
     /** Fixed height of one row, in pixels (for grids whose rows depend on the width). */
     void setRowHeight(int px) {

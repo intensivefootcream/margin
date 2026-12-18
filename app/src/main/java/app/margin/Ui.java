@@ -434,14 +434,14 @@ final class Ui {
         return t;
     }
 
-    /** A small selectable chip; selected chips are filled. */
+    /** A small selectable chip; the selected one has a heavy frame. */
     TextView chip(CharSequence s, boolean selected, View.OnClickListener l) {
         TextView t = text(s, 14.5f, selected ? sansBold : sans, selected ? fg : muted);
         t.setGravity(Gravity.CENTER);
         t.setMinHeight(dp(42));
         t.setMinWidth(dp(54));
         t.setPadding(dp(14), dp(6), dp(14), dp(6));
-        t.setBackground(selected ? box(clay ? accent : fg, 2f, soft, 21) : box(line, 1f, bg, 21));
+        t.setBackground(selected ? box(clay ? accent : fg, 2.5f, bg, 21) : box(line, 1f, bg, 21)); // a frame, not a grey fill (e-ink)
         t.setClickable(true);
         t.setOnClickListener(l);
         return t;

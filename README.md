@@ -135,7 +135,7 @@ All of them are optional, and **Settings → Permissions** shows each one with w
 
 | Provider | Cost | Good for | Key page |
 |---|---|---|---|
-| **Google Gemini** ⭐ recommended to start | Free to start (daily limits) | Day summary, handwriting, everyday help. Uses Gemini Flash-Lite. Google may use free-tier chats to improve its products | [aistudio.google.com](https://aistudio.google.com/apikey) |
+| **Google Gemini** ⭐ recommended to start | Free to start (daily limits) | Day summary, handwriting, everyday help. Uses Gemini Flash. Google may use free-tier chats to improve its products | [aistudio.google.com](https://aistudio.google.com/apikey) |
 | Claude (Anthropic) | Pay per use | The best help with reading and writing | [console.anthropic.com](https://console.anthropic.com/settings/keys) |
 | ChatGPT (OpenAI) | Pay per use | Good all-round help | [platform.openai.com](https://platform.openai.com/api-keys) |
 | OpenRouter | Some models free | One key, many AIs | [openrouter.ai](https://openrouter.ai/keys) |

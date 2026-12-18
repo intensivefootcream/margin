@@ -361,8 +361,9 @@ final class PenJournal {
         }
 
         private void dirtyPx(float l, float t, float r, float b, float width) {
-            int pad = (int) (width / 2) + ui.dp(4);
-            invalidate((int) l - pad, (int) t - pad, (int) r + pad, (int) b + pad);
+            // The whole view, every time: Boox shows live ink only for full-view redraws.
+            // (The page and old strokes come from a cached picture, so this stays quick.)
+            invalidate();
         }
 
         @SuppressLint("ClickableViewAccessibility")

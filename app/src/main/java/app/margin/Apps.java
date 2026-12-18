@@ -248,6 +248,37 @@ final class Apps {
         return false;
     }
 
+    private static String memoCache;
+    private static long memoAt;
+
+    /**
+     * Boox's Calendar Memo (a handwritten planner, not an Android calendar), or null when
+     * this tablet has none. Found by Boox package names, else by an app called "… Memo"
+     * from Onyx. Looked up at most once a minute.
+     */
+    static String memoPkg(Context c) {
+        long now = System.currentTimeMillis();
+        if (now - memoAt < 60_000) return memoCache;
+        memoAt = now;
+        memoCache = null;
+        android.content.pm.PackageManager pm = c.getPackageManager();
+        for (String p : new String[]{"com.onyx.calendar", "com.onyx.android.calendar", "com.onyx.calendarmemo", "com.onyx.memo"}) {
+            if (pm.getLaunchIntentForPackage(p) != null) { memoCache = p; return p; }
+        }
+        try {
+            LauncherApps la = c.getSystemService(LauncherApps.class);
+            for (LauncherActivityInfo i : la.getActivityList(null, Process.myUserHandle())) {
+                String pkg = i.getComponentName().getPackageName();
+                String label = i.getLabel().toString().toLowerCase(java.util.Locale.ROOT);
+                if (pkg.startsWith("com.onyx") && (label.contains("memo") || label.contains("calendar"))) {
+                    memoCache = pkg;
+                    return pkg;
+                }
+            }
+        } catch (RuntimeException ignored) {}
+        return null;
+    }
+
     static boolean openPkg(Activity a, String pkg) {
         Intent i = a.getPackageManager().getLaunchIntentForPackage(pkg);
         if (i == null) return false;
