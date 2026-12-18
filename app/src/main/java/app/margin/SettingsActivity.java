@@ -923,6 +923,9 @@ public class SettingsActivity extends Activity {
     private static String brief(String s) {
         if (s == null || s.trim().isEmpty()) return "something went wrong";
         String t = s.trim().replace('\n', ' ');
+        String low = t.toLowerCase(java.util.Locale.ROOT);
+        if (low.contains("failed to connect") || low.contains("unable to resolve") || low.contains("timed out")
+                || low.contains("timeout") || low.contains("network is unreachable")) return "no internet connection";
         int dot = t.indexOf(". ");
         if (dot > 0 && dot < 90) t = t.substring(0, dot);
         if (t.endsWith(".")) t = t.substring(0, t.length() - 1);
